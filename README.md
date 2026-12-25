@@ -90,3 +90,7 @@ godot --path godot
 ```
 
 [boat.gd](godot/boat.gd) is a small example of a floating ship with levels of detail, and [water.gdshader](godot/water.gdshader) keeps the sea out of the hull.
+
+## Licence
+
+[MIT](LICENSE)
