@@ -4,7 +4,7 @@ namespace BadShipyard.Core;
 /// <param name="Group">Heading in the gallery. Presets of one group stand next to each other in <see cref="All"/>.</param>
 public sealed record ShipPreset(string Id, string Label, string Group, string About, ShipRecipe Recipe)
 {
-    private const string RowingBoats = "Rowing boats", LightBoats = "Canoes and light boats", FlatBoats = "Rafts and flat boats", Norse = "Norse ships", Astern = "Sculled from the stern", UnderSail = "Under sail";
+    private const string RowingBoats = "Rowing boats", LightBoats = "Canoes and light boats", FlatBoats = "Rafts and flat boats", Norse = "Norse ships", Astern = "Sculled from the stern", UnderSail = "Under sail", OtherSails = "Lug, lateen and junk sails";
 
     public static readonly ShipPreset[] All =
     [
@@ -190,6 +190,65 @@ public sealed record ShipPreset(string Id, string Label, string Group, string Ab
             Name = "Sloop", Length = 13, Beam = 4.5f, Draft = 1.15f, Freeboard = 1.45f, Keel = 0.55f, SheerBow = 0.7f, SheerStern = 0.35f, RockerBow = 0.75f, RockerStern = 1.02f, BowRake = 1.5f, BowCurve = 1.6f, SternRake = 0.55f,
             Transom = 0.72f, Fullness = 0.6f, Bilge = 0.5f, Deadrise = 0.45f, Flare = 0.08f, Strakes = 9, Clinker = false, Layout = Layout.Cabin, Thwarts = 0, Rig = Rig.Gaff, OarPairs = 0, Steering = Steering.Wheel,
             TriangleBudget = 14000,
+        }),
+        new("cutter", "Cutter", UnderSail, "One tall mast, two jibs and a topsail: made to be fast", new ShipRecipe
+        {
+            Name = "Cutter", Length = 14, Beam = 4.3f, Draft = 1.35f, Freeboard = 1.45f, Keel = 0.6f, SheerBow = 0.6f, SheerStern = 0.3f, RockerBow = 0.7f, RockerStern = 0.95f, BowRake = 0.45f, BowCurve = 1.8f, SternRake = 1.1f, Transom = 0.6f, Fullness = 0.55f,
+            Bilge = 0.42f, Deadrise = 0.55f, Flare = 0.06f, Strakes = 9, Clinker = false, Layout = Layout.Cabin, Thwarts = 0, Rig = Rig.Gaff, Headsails = 2, Topsails = true, MastHeight = 1.08f, OarPairs = 0, Steering = Steering.Wheel, TriangleBudget = 16000,
+        }),
+        new("yawl", "Yawl", UnderSail, "Like a cutter, with a very small second sail behind the helm", new ShipRecipe
+        {
+            Name = "Yawl", Length = 13.5f, Beam = 4.3f, Draft = 1.25f, Freeboard = 1.42f, Keel = 0.55f, SheerBow = 0.65f, SheerStern = 0.32f, RockerBow = 0.75f, RockerStern = 1, BowRake = 1.2f, BowCurve = 1.8f, SternRake = 1, Transom = 0.62f, Fullness = 0.58f,
+            Bilge = 0.45f, Deadrise = 0.5f, Flare = 0.08f, Strakes = 9, Clinker = false, Layout = Layout.Cabin, Thwarts = 0, Rig = Rig.Gaff, SecondMast = SecondMast.Jigger, Headsails = 2, OarPairs = 0, Steering = Steering.Wheel, TriangleBudget = 16000,
+        }),
+        new("ketch", "Ketch", UnderSail, "The second mast is shorter and stands in the cockpit, ahead of the helm", new ShipRecipe
+        {
+            Name = "Ketch", Length = 17, Beam = 5, Draft = 1.4f, Freeboard = 1.6f, Keel = 0.6f, SheerBow = 0.9f, SheerStern = 0.45f, RockerBow = 0.75f, RockerStern = 0.95f, BowRake = 1.5f, BowCurve = 1.7f, SternRake = 0.8f, Transom = 0.66f, Fullness = 0.65f,
+            Bilge = 0.52f, Deadrise = 0.42f, Flare = 0.08f, Strakes = 10, Clinker = false, Layout = Layout.Cabin, CabinLength = 0.27f, Thwarts = 0, Rig = Rig.Gaff, SecondMast = SecondMast.Mizzen, Headsails = 2, MastHeight = 0.95f, OarPairs = 0, Steering = Steering.Wheel, TriangleBudget = 18000,
+        }),
+        new("schooner", "Schooner", UnderSail, "Two tall masts, the taller one aft, and three jibs over a long bow", new ShipRecipe
+        {
+            Name = "Schooner", Length = 21, Beam = 5.4f, Draft = 1.6f, Freeboard = 1.6f, Keel = 0.7f, SheerBow = 0.95f, SheerStern = 0.4f, RockerBow = 0.8f, RockerStern = 0.95f, BowRake = 2.6f, BowCurve = 1.9f, SternRake = 1.6f, Transom = 0.58f, Fullness = 0.58f,
+            Bilge = 0.45f, Deadrise = 0.5f, Flare = 0.08f, Strakes = 10, Clinker = false, Layout = Layout.Cabin, CabinLength = 0.24f, Thwarts = 0, Rig = Rig.Gaff, SecondMast = SecondMast.Foremast, Headsails = 3, Topsails = true, MastHeight = 0.86f, OarPairs = 0, Steering = Steering.Wheel,
+            TriangleBudget = 20000,
+        }),
+        new("pinisi", "Pinisi", UnderSail, "A big trader from Sulawesi: two masts, seven sails and a high bow", new ShipRecipe
+        {
+            Name = "Pinisi", Length = 26, Beam = 7, Draft = 1.9f, Freeboard = 2, Keel = 0.5f, SheerBow = 2, SheerStern = 1.1f, RockerBow = 0.85f, RockerStern = 0.9f, BowRake = 4.4f, BowCurve = 1.4f, SternRake = 2, Transom = 0.68f, Fullness = 0.72f,
+            Bilge = 0.55f, Deadrise = 0.35f, Flare = 0.12f, Strakes = 12, Clinker = false, Layout = Layout.Cabin, CabinLength = 0.27f, Thwarts = 0, Rig = Rig.Gaff, SecondMast = SecondMast.Foremast, Headsails = 3, Topsails = true, MastHeight = 0.74f, OarPairs = 0, Steering = Steering.Wheel,
+            Palette = "Lime white", TriangleBudget = 24000,
+        }),
+        new("lugger", "Lugger", OtherSails, "Tan sails that reach ahead of their masts. Quick to set, loved by fishermen and smugglers", new ShipRecipe
+        {
+            Name = "Lugger", Layout = Layout.Flat, Length = 12, Beam = 3.7f, Draft = 0.95f, Freeboard = 1.1f, Keel = 0.4f, SheerBow = 0.6f, SheerStern = 0.35f, RockerBow = 0.6f, RockerStern = 0.8f, BowRake = 0.35f, BowCurve = 1.8f, SternRake = 0.4f, Transom = 0.6f, Fullness = 0.62f,
+            Bilge = 0.5f, Deadrise = 0.45f, Flare = 0.1f, Strakes = 8, Bulwark = 0.55f, Thwarts = 0, Rig = Rig.Lug, SecondMast = SecondMast.Mizzen, OarPairs = 0, Steering = Steering.Tiller, Load = Load.Fishing, Palette = "Tarred", TriangleBudget = 15000,
+        }),
+        new("felucca", "Felucca", OtherSails, "The sailing boat of the Nile, shallow and wide under one huge lateen sail", new ShipRecipe
+        {
+            Name = "Felucca", Layout = Layout.Flat, Length = 10.5f, Beam = 3.2f, Draft = 0.45f, Freeboard = 0.85f, Keel = 0.15f, SheerBow = 0.55f, SheerStern = 0.25f, RockerBow = 0.8f, RockerStern = 0.75f, BowRake = 1.2f, BowCurve = 1.8f, SternRake = 0.4f, Transom = 0.6f, Fullness = 0.6f,
+            Bilge = 0.58f, Deadrise = 0.2f, Flare = 0.18f, Strakes = 8, Clinker = false, Bulwark = 0.5f, Thwarts = 0, Rig = Rig.Lateen, Headsails = 0, OarPairs = 0, Steering = Steering.Tiller, Palette = "Lime white", SailPattern = SailPattern.Plain, TriangleBudget = 11000,
+        }),
+        new("dhow", "Dhow", OtherSails, "A cargo boat of the Indian Ocean with a long raking bow and one settee sail", new ShipRecipe
+        {
+            Name = "Dhow", Layout = Layout.Flat, Length = 14, Beam = 4.2f, Draft = 0.95f, Freeboard = 1.2f, Keel = 0.3f, SheerBow = 0.95f, SheerStern = 0.6f, RockerBow = 0.85f, RockerStern = 0.75f, BowRake = 3.2f, BowCurve = 1.15f, SternRake = 0.6f, Transom = 0.55f, Fullness = 0.6f,
+            Bilge = 0.5f, Deadrise = 0.4f, Flare = 0.12f, Strakes = 9, Clinker = false, Bulwark = 0.6f, Thwarts = 0, Rig = Rig.Settee, Headsails = 0, OarPairs = 0, Steering = Steering.Tiller, Load = Load.Cargo, Palette = "Oiled oak", SailPattern = SailPattern.Plain, TriangleBudget = 14000,
+        }),
+        new("sambuk", "Sambuk", OtherSails, "A pearl diver's dhow with a low curved bow, a high stern and two masts", new ShipRecipe
+        {
+            Name = "Sambuk", Layout = Layout.Flat, Length = 18, Beam = 4.8f, Draft = 1.15f, Freeboard = 1.35f, Keel = 0.35f, SheerBow = 0.8f, SheerStern = 1.3f, RockerBow = 0.9f, RockerStern = 0.8f, BowRake = 4.2f, BowCurve = 2.1f, SternRake = 1.3f, Transom = 0.6f, Fullness = 0.62f,
+            Bilge = 0.52f, Deadrise = 0.38f, Flare = 0.12f, Strakes = 10, Clinker = false, Bulwark = 0.65f, Thwarts = 0, Rig = Rig.Settee, SecondMast = SecondMast.Mizzen, Headsails = 0, OarPairs = 0, Steering = Steering.Tiller, Palette = "Sea green", HullColor = "#8a5a34", SailPattern = SailPattern.Plain, TriangleBudget = 17000,
+        }),
+        new("baghlah", "Baghlah", OtherSails, "The largest of the dhows, a deep-sea trader with a cabin under a high stern", new ShipRecipe
+        {
+            Name = "Baghlah", Length = 24, Beam = 6.8f, Draft = 1.9f, Freeboard = 2, Keel = 0.4f, SheerBow = 1.2f, SheerStern = 1.6f, RockerBow = 0.9f, RockerStern = 0.8f, BowRake = 4.6f, BowCurve = 1.25f, SternRake = 1.6f, Transom = 0.72f, Fullness = 0.7f,
+            Bilge = 0.55f, Deadrise = 0.35f, Flare = 0.1f, Strakes = 12, Clinker = false, Layout = Layout.Cabin, CabinLength = 0.25f, Bulwark = 0.55f, Thwarts = 0, Rig = Rig.Settee, SecondMast = SecondMast.Mizzen, Headsails = 0, OarPairs = 0, Steering = Steering.Wheel, Palette = "Oiled oak", HullColor = "#6d4527",
+            TrimColor = "#2f6f73", SailPattern = SailPattern.Plain, TriangleBudget = 20000,
+        }),
+        new("junk", "Chinese junk", OtherSails, "Flat bow, high stern and battened sails that fold like a blind", new ShipRecipe
+        {
+            Name = "Chinese junk", Layout = Layout.Flat, Length = 18, Beam = 5.4f, Draft = 1.1f, Freeboard = 1.4f, Keel = 0.15f, SheerBow = 1.1f, SheerStern = 1.9f, RockerBow = 1, RockerStern = 0.95f, BowRake = 2.6f, BowCurve = 1.2f, SternRake = 1.3f, Transom = 0.68f, BowWidth = 0.42f, Fullness = 0.7f,
+            Bilge = 0.62f, Deadrise = 0.12f, Flare = 0.1f, Strakes = 10, Clinker = false, Bulwark = 0.65f, Thwarts = 0, Rig = Rig.Junk, SecondMast = SecondMast.Foremast, Headsails = 0, OarPairs = 0, Steering = Steering.Tiller, Load = Load.Cargo, Palette = "Oiled oak", SailColor = "#b0603a", TrimColor = "#a8392a",
+            SailPattern = SailPattern.Plain, TriangleBudget = 18000,
         }),
     ];
 

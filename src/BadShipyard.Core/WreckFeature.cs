@@ -385,6 +385,14 @@ public sealed class WreckFeature : Feature
             Vector3 at = new(MathF.Cos(a) * off, 0, z + MathF.Sin(a) * off);
             b.Tube([at with { Y = snap - r * 0.3f }, at + new Vector3(MathF.Cos(a) * r * 0.25f, snap + high, MathF.Sin(a) * r * 0.25f)], k => r * (k == 0 ? 0.48f : 0.05f), 4, false);
         }
+        // Of a second mast only the stump is left.
+        foreach (var (at, _, _, stout) in RigFeature.All(D).Skip(1).Select(o => o.Pole))
+        {
+            var part = _pieces.FirstOrDefault(p => Holds(p, at, D.FloorAt(at)), piece);
+            float high = D.FloorAt(at) + Rng.For(R.Seed, "second stump").Range(0.4f, 1.6f);
+            b.Transform = part.At;
+            b.Tube([new(0, -R.Draft * 0.6f, at), new(0, high, at), new(stout * 0.4f, high + stout * 2.6f, at)], k => k == 2 ? stout * 0.08f : stout, sides, false);
+        }
         b.Transform = Matrix4x4.Identity;
 
         // The rest came down to the low side. It hangs on the stump and lies on the sand or across the rail.

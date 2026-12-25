@@ -14,7 +14,9 @@ public sealed class AnchorFeature(ShipDesign design) : Feature(design)
         get
         {
             if (D.Cabin is not { } c) return null;
-            float z = Geo.Lerp(GaffRig.MastPlace(D) + 0.3f, Form.StemZ(D.DeckY(c.Fore)), 0.42f);
+            float mast = R.Rig is Rig.None or Rig.Square ? c.Front + 0.72f : Stick.All(D).Max(s => s.Z);
+            // With room to stand between the two.
+            float z = MathF.Max(Geo.Lerp(mast + 0.3f, Form.StemZ(D.DeckY(c.Fore)), 0.42f), mast + 0.0085f * R.Length + 0.9f);
             return new Vector3(0, D.DeckY(z) + 0.36f, z);
         }
     }

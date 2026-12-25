@@ -3,21 +3,72 @@ using System.Numerics;
 namespace BadShipyard.Core;
 
 /// <summary>What all rigs share: mast, standing ropes, flag and the colours of the cloth.</summary>
-public abstract class RigFeature(ShipDesign design) : Feature(design)
+public abstract class RigFeature(ShipDesign design, Stick stick) : Feature(design)
 {
+    protected Stick At { get; } = stick;
     /// <summary>Lowest height of anything that swings over people's heads.</summary>
     protected const float OverHeads = 1.95f;
 
-    public static RigFeature? Of(ShipDesign d) => d.R.Rig switch { Rig.Square => new SquareRig(d), Rig.Gaff => new GaffRig(d), _ => null };
+    /// <summary>The main mast, or null without a rig.</summary>
+    public static RigFeature? Of(ShipDesign d) => All(d).FirstOrDefault();
+    /// <summary>One for every mast, the main mast first.</summary>
+    public static IReadOnlyList<RigFeature> All(ShipDesign d) => [.. Stick.All(d).Select(s => (RigFeature)(d.R.Rig switch
+    {
+        Rig.Square => new SquareRig(d, s), Rig.Lateen or Rig.Settee => new LateenRig(d, s), Rig.Lug or Rig.Junk => new LugRig(d, s), Rig.Sprit => new SpritRig(d, s), _ => new GaffRig(d, s),
+    }))];
 
-    protected abstract float MastZ { get; }
+    protected float MastZ => At.Z;
     protected abstract float MastTop { get; }
-    protected float MastRadius => 0.02f + 0.0085f * R.Length;
-    protected float Foot => D.Cabin?.Sole ?? D.Decks[0].Height(0);
+    protected float MastRadius => (0.02f + 0.0085f * R.Length) * (At.Main ? 1 : Geo.Lerp(0.45f, 1, At.Size));
+    protected float Foot => At.Main ? D.Cabin?.Sole ?? D.Decks[0].Height(0) : Floor;
+    /// <summary>The floor around the mast. A mizzen can stand in the cockpit.</summary>
+    protected float Floor => !At.Main && D.Cabin is { } c && MastZ > c.CockpitAft && MastZ < c.Aft ? c.CockpitSole : D.FloorAt(MastZ);
+    /// <summary>How far the mast leans to the bow, in metres per metre.</summary>
+    protected virtual float Rake => 0;
+    /// <summary>Where the ropes meet the mast.</summary>
+    protected virtual float Hounds => MastTop * 0.93f;
     internal (float Z, float Top, float Foot, float Radius) Pole => (MastZ, MastTop, Foot, MastRadius);
     /// <summary>What the main sail hangs on: half its length, its radius, and how far the sail reaches from it.</summary>
     internal abstract (float Half, float Radius, float Drop) Spar { get; }
-    protected Vector3 Mast(float y) => new(0, y, MastZ);
+    protected Vector3 Mast(float y) => new(At.X, y, MastZ + Rake * (y - Foot));
+
+    /// <summary>Names as in the file: the main mast has the short ones.</summary>
+    protected string Part(string name) => At.Main ? name : $"{name}_{At.Id}";
+    protected string SailId => $"sail_{At.Id}";
+    protected string Move(string what) => At.Main ? $"sail_{what}" : $"{At.Id}_{what}";
+    protected string Of(string what) => At.Main ? what : $"{what} of the {At.Label}";
+    /// <summary>A stowed sail holds no wind.</summary>
+    protected static float Flat(float t) => Geo.Lerp(0.2f, 1, t);
+    protected string SailName => At.Main ? "mainsail" : At.Id == "fore" ? "foresail" : At.Label;
+
+    /// <summary>The lowest a boom or the foot of a sail may be.</summary>
+    protected float Low
+    {
+        get
+        {
+            if (D.Cabin is not { } c) return R.Length < 9 ? MathF.Max(D.Decks[0].Height(0) + 1.25f, R.Freeboard + 0.5f) : D.Decks[0].Height(0) + OverHeads + 0.15f;
+            return MathF.Max(c.RoofTop + 0.4f, MathF.Max(D.DeckY(c.Aft), D.DeckY(c.Front)) + OverHeads);
+        }
+    }
+
+    /// <summary>Where someone stands to haul the ropes of this mast.</summary>
+    protected Interaction Haul
+    {
+        get
+        {
+            float r = MastRadius, floor = Floor;
+            Vector3 stand = new(D.Cabin is null ? 0 : r + 0.45f, floor, MastZ - (D.Cabin is null ? 0.45f : 0));
+            // Behind a mast at the very stern there is nothing to stand on.
+            if (At.Id == "mizzen" && R.SecondMast == SecondMast.Jigger)
+            {
+                float z = MathF.Max(MastZ + 0.5f, D.Decks.Min(d => d.Z0) + 0.3f);
+                stand = D.Cabin is { } c ? new(0.3f, c.CockpitSole, c.CockpitAft + 0.33f) : new(0, D.FloorAt(z), z);
+            }
+            return new Interaction(stand, new(At.X, stand.Y + 1.1f, MastZ), "Haul");
+        }
+    }
+
+    protected static Control Fills(string id, string label, params string[] sails) => new(id, sails[0], label, "fill", Vector3.UnitX, 0, 1, 0, "share", 1, false, [.. sails.Select(s => new Track(s, TrackPath.Fill, [0, 1], [Vector4.Zero, Vector4.UnitX]))]);
 
     protected Vector3 Cloth(int panel, int panels) => R.SailPattern switch
     {
@@ -32,22 +83,25 @@ public abstract class RigFeature(ShipDesign design) : Feature(design)
     protected void DescribeMast(ShipStructure ship, Solids solids)
     {
         float r = MastRadius;
-        solids.Box(new(-r, Foot, MastZ - r), new(r, MastTop, MastZ + r));
+        // A person only meets the foot of a leaning mast.
+        float z = Rake == 0 ? MastZ : Mast(Floor + 1).Z;
+        solids.Box(new(At.X - r, Foot, z - r), new(At.X + r, Rake == 0 ? MastTop : Floor + 2.4f, z + r));
+        if (!At.Main) return;
         ship.Add("flag", "flag", "Pennant", Mast(MastTop - 0.12f), surface: Surface.Cloth);
         ship.Turns("flag_turn", "flag", "Pennant", Vector3.UnitY, -180, 180, 12, 6);
     }
 
     protected void BuildMast(PartMeshes parts, Detail detail)
     {
-        float r = MastRadius, low = detail.Rooms ? Foot : D.Cabin is null ? Foot : D.DeckY(MastZ) - 0.05f;
+        float r = MastRadius, low = detail.Rooms || !At.Main ? Foot : D.Cabin is null ? Foot : D.DeckY(MastZ) - 0.05f;
         var b = parts.Hull;
         b.With(Colors.Spar, Atlas.Timber).Tube([Mast(low), Mast(Geo.Lerp(low, MastTop, 0.6f)), Mast(MastTop)], k => r * (k == 0 ? 1 : k == 1 ? 0.92f : 0.55f), Math.Max(4, detail.Round));
         if (detail.Close)
         {
-            float at = D.FloorAt(MastZ);
-            b.With(Colors.Trim, Atlas.Timber).Box(new(-r * 1.9f, at, MastZ - r * 1.9f), new(r * 1.9f, at + 0.07f, MastZ + r * 1.9f), false);
+            float at = Floor;
+            b.With(Colors.Trim, Atlas.Timber).Box(new(At.X - r * 1.9f, at, MastZ - r * 1.9f), new(At.X + r * 1.9f, at + 0.07f, MastZ + r * 1.9f), false);
         }
-        if (detail.Level > 1) return;
+        if (detail.Level > 1 || !At.Main) return;
         float length = 0.05f * R.Length + 0.35f, high = length * 0.17f;
         parts["flag"].With(Colors.Accent, Atlas.Cloth).Sail((p, q) => (new(0, (q - 0.5f) * high * (1 - p * 0.85f) - p * length * 0.06f, -0.03f - p * length), new Vector3(MathF.Sin(p * 6) * 0.1f * length * p, 0, 0)), 1, detail.Close ? 6 : 3, 1, _ => Colors.Accent);
     }
@@ -59,7 +113,7 @@ public abstract class RigFeature(ShipDesign design) : Feature(design)
     }
 
     /// <summary>Shrouds from the mast to the rail, with steps to climb on when there are faces to spare.</summary>
-    protected void Shrouds(MeshBuilder b, Detail detail, float hounds, float first, float every, int count)
+    protected void Shrouds(MeshBuilder b, Detail detail, float hounds, float first, float every, int count, bool steps = true)
     {
         for (int side = -1; side <= 1; side += 2)
         {
@@ -73,7 +127,7 @@ public abstract class RigFeature(ShipDesign design) : Feature(design)
                 Rope(b, detail, foot, Mast(hounds) + new Vector3(side * MastRadius * 0.5f, 0, 0));
                 if (detail.Close && detail.Quality > 0.15f) b.With(Colors.Trim * 0.8f, Atlas.Timber).Box(foot - new Vector3(0.035f, 0.02f, 0.05f), foot + new Vector3(0.035f, 0.16f, 0.05f), false);
             }
-            if (!detail.Close || detail.Quality < 0.45f || R.Length < 9) continue;
+            if (!steps || !detail.Close || detail.Quality < 0.45f || R.Length < 9) continue;
             var lost = Rng.For(R.Seed, $"lost steps {side}");
             for (float y = feet[0].Y + 0.55f; y < hounds - 0.9f; y += 0.42f)
             {
@@ -86,9 +140,8 @@ public abstract class RigFeature(ShipDesign design) : Feature(design)
 }
 
 /// <summary>One broad sail under a yard, as on Norse ships. The yard comes down with the sail.</summary>
-public sealed class SquareRig(ShipDesign design) : RigFeature(design)
+public sealed class SquareRig(ShipDesign design, Stick stick) : RigFeature(design, stick)
 {
-    protected override float MastZ => D.MidZ + 0.03f * R.Length;
     protected override float MastTop => (1.7f + 0.49f * R.Length) * R.MastHeight;
     private float YardY => MastTop - 0.05f * MastTop;
     private float YardHalf => MathF.Min(0.215f * R.Length, R.Beam * 1.25f) * R.SailSize;
@@ -133,127 +186,5 @@ public sealed class SquareRig(ShipDesign design) : RigFeature(design)
         Vector3 bow = Form.Point(1, 1), stern = Form.Point(0, 1);
         Rope(parts.Hull, detail, bow + new Vector3(0, 0.05f, 0), Mast(hounds));
         Rope(parts.Hull, detail, stern + new Vector3(0, 0.05f, 0), Mast(hounds));
-    }
-}
-
-/// <summary>A four-cornered mainsail between boom and gaff, and a jib ahead of the mast.</summary>
-public sealed class GaffRig(ShipDesign design) : RigFeature(design)
-{
-    private const float Peak = 36, Furled = 0.08f;
-
-    public static float MastPlace(ShipDesign d) => d.Cabin is { } c ? c.Front + 0.72f : d.MidZ + 0.2f * d.R.Length;
-
-    protected override float MastZ => MastPlace(D);
-    protected override float MastTop => (0.6f + 0.97f * R.Length) * R.MastHeight;
-
-    private float BoomY
-    {
-        get
-        {
-            if (D.Cabin is not { } c) return R.Length < 9 ? MathF.Max(D.Decks[0].Height(0) + 1.25f, R.Freeboard + 0.5f) : D.Decks[0].Height(0) + OverHeads + 0.15f;
-            return MathF.Max(c.RoofTop + 0.4f, MathF.Max(D.DeckY(c.Aft), D.DeckY(c.Front)) + OverHeads);
-        }
-    }
-
-    private float BoomLength => MathF.Min(MastZ + R.Length / 2 + 0.03f * R.Length, 0.68f * R.Length) * Geo.Lerp(0.75f, 1, (R.SailSize - 0.6f) / 0.6f);
-    private float BoomRadius => 0.016f + 0.0042f * R.Length;
-    private float GaffLength => BoomLength * 0.66f;
-    /// <summary>Length of the sail along the mast.</summary>
-    private float Luff => MathF.Max(1, (MastTop * 0.93f - BoomY - GaffLength * MathF.Sin(Geo.Radians(Peak)) * 0.95f) * MathF.Min(1, 0.55f + 0.45f * R.SailSize));
-    internal override (float, float, float) Spar => (GaffLength * 0.55f, BoomRadius, Luff);
-    private float Lift => 0.05f + BoomRadius;
-    private float Hounds => MathF.Min(MastTop * 0.9f, BoomY + Luff + GaffLength * 0.62f);
-
-    private (Vector3 Root, Vector3 Tip) Bowsprit
-    {
-        get
-        {
-            var stem = Form.Point(1, 1);
-            float rise = D.Cabin is null ? 0.1f : 0.16f;
-            Vector3 over = stem + new Vector3(0, 0.05f + BoomRadius * 1.5f, 0), ahead = Vector3.Normalize(new Vector3(0, rise, 1));
-            return (over - ahead * 0.11f * R.Length, over + ahead * 0.15f * R.Length);
-        }
-    }
-
-    private (Vector3 Tack, Quaternion Turn, float Length, Vector3 Clew) Jib
-    {
-        get
-        {
-            var (_, tip) = Bowsprit;
-            Vector3 top = Mast(Hounds) + new Vector3(0, 0, MastRadius), from = tip - Vector3.Normalize(tip - Bowsprit.Root) * 0.08f, stay = top - from;
-            var turn = Geo.Upright(stay);
-            var tack = from + stay * 0.05f;
-            var clew = new Vector3(0, MathF.Max(tack.Y + 0.25f, D.FloorAt(MastZ + 0.6f) + (R.Length < 9 ? 0.8f : 1.3f)), MastZ + 0.09f * R.Length * (2 - R.SailSize));
-            return (tack, turn, stay.Length() * 0.84f * MathF.Min(1, 0.7f + 0.3f * R.SailSize), Vector3.Transform(clew - tack, Quaternion.Inverse(turn)));
-        }
-    }
-
-    public override void Describe(ShipStructure ship, Solids solids)
-    {
-        DescribeMast(ship, solids);
-        float r = MastRadius, floor = D.FloorAt(MastZ);
-        float side = D.Cabin is null ? 0 : r + 0.45f, back = D.Cabin is null ? 0.45f : 0;
-        var haul = new Interaction(new(side, floor, MastZ - back), Mast(floor + 1.1f), "Haul");
-        ship.Add("boom", "boom", "Boom", new Vector3(0, BoomY, MastZ - r - 0.03f), Geo.Turn(Vector3.UnitY, 14), use: haul);
-        ship.Add("sail_main", "sail", "Mainsail", new Vector3(0, Lift, 0), Quaternion.Identity, "boom", Surface.Cloth);
-        ship.Add("gaff", "gaff", "Gaff", new Vector3(0, Lift + Luff, 0), Geo.Turn(Vector3.UnitX, Peak), "boom");
-        ship.Turns("sail_swing", "boom", "Swing boom", Vector3.UnitY, -62, 62, 14, 3);
-
-        // The gaff lies on the upper edge of the sail at every height.
-        float up = GaffLength * MathF.Sin(Geo.Radians(Peak)), out_ = GaffLength * MathF.Cos(Geo.Radians(Peak));
-        float Scale(float t) => Geo.Lerp(Furled, 1, t);
-        const int steps = 8;
-        ship.Controls.Add(new Control("sail_raise", "sail_main", "Raise mainsail", "stretch", Vector3.UnitY, 0, 1, 1, "share", 3.5f, false,
-        [
-            ShipStructure.Sampled("sail_main", TrackPath.Scale, 1, t => new(1, Scale(t), 1, 0)),
-            ShipStructure.Sampled("gaff", TrackPath.Position, 1, t => new(0, Lift + Luff * Scale(t), 0, 0)),
-            ShipStructure.Sampled("gaff", TrackPath.Rotation, steps, t => { var q = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.Atan2(up * Scale(t), out_)); return new(q.X, q.Y, q.Z, q.W); }),
-        ]) { UsedAt = "boom" });
-        ship.UsedAt("boom");
-        ship.Controls.Add(Fill("sail_fill", "sail_main", "Fill mainsail"));
-
-        var jib = Jib;
-        float deck = D.FloorAt(MastZ + 0.55f);
-        ship.Add("sail_jib", "sail", "Jib", jib.Tack, jib.Turn * Geo.Turn(Vector3.UnitY, 10), surface: Surface.Cloth, use: haul with { Stand = haul.Stand with { X = -side, Z = MastZ + (D.Cabin is null ? 0.55f : 0), Y = D.Cabin is null ? deck : floor } });
-        ship.Controls.Add(new Control("jib_raise", "sail_jib", "Raise jib", "stretch", Vector3.UnitY, 0, 1, 1, "share", 2.5f, false, [ShipStructure.Sampled("sail_jib", TrackPath.Scale, 1, t => new(1, Scale(t), 1, 0))]));
-        ship.Turns("jib_swing", "sail_jib", "Swing jib", Vector3.UnitY, -35, 35, 10, 2);
-        ship.Controls.Add(Fill("jib_fill", "sail_jib", "Fill jib"));
-
-        static Control Fill(string id, string part, string label) => new(id, part, label, "fill", Vector3.UnitX, 0, 1, 0, "share", 1, false, [new Track(part, TrackPath.Fill, [0, 1], [Vector4.Zero, Vector4.UnitX])]);
-    }
-
-    public override void Build(PartMeshes parts, Detail detail)
-    {
-        BuildMast(parts, detail);
-        var b = parts.Hull;
-        int sides = Math.Max(3, detail.Round - 1);
-        float r = BoomRadius;
-        parts["boom"].With(Colors.Spar, Atlas.Timber).Tube([new(0, 0, 0.02f), new(0, 0, -BoomLength * 0.5f), new(0, 0, -BoomLength)], k => k == 1 ? r : r * 0.75f, sides);
-        parts["gaff"].With(Colors.Spar, Atlas.Timber).Tube([new(0, 0.02f, 0.02f), new(0, 0.02f, -GaffLength * 0.5f), new(0, 0.02f, -GaffLength * 1.03f)], k => r * (k == 1 ? 0.85f : 0.6f), sides);
-        var (root, tip) = Bowsprit;
-        b.With(Colors.Spar, Atlas.Timber).Tube([root, Vector3.Lerp(root, tip, 0.45f), tip], k => r * (k == 2 ? 0.8f : 1.35f), sides);
-
-        float foot = BoomLength * 0.93f, up = GaffLength * MathF.Sin(Geo.Radians(Peak)), out_ = GaffLength * MathF.Cos(Geo.Radians(Peak)), luff = Luff, deep = foot * 0.24f * R.SailBelly;
-        int panels = detail.Level switch { 0 => 6, 1 => 6, _ => R.SailPattern == SailPattern.Plain ? 2 : 6 }, per = detail.Level == 0 ? detail.Between(1, 4) : 1, rows = detail.Level switch { 0 => detail.Between(5, 16), 1 => 5, _ => 3 };
-        parts["sail_main"].With(Colors.Sail, Atlas.Cloth).Sail((p, q) =>
-        {
-            Vector3 low = new(0, 0.05f * foot * MathF.Pow(2 * p - 1, 2) - 0.05f * foot + 0.03f, -p * foot), high = new(0, luff + up * p, -p * out_);
-            float across = MathF.Sin(MathF.PI * MathF.Pow(p, 0.8f)), down = Geo.Lerp(0.3f, 0, q) + 0.85f * MathF.Sin(MathF.PI * MathF.Pow(q, 0.9f));
-            return (Vector3.Lerp(low, high, q), new(-deep * across * down, 0, 0));
-        }, panels, per, rows, k => Cloth(k, panels), Tatters(detail, "main", false));
-
-        var jib = Jib;
-        float belly = new Vector2(jib.Clew.X, jib.Clew.Z).Length() * 0.3f * R.SailBelly;
-        int jibPanels = detail.Level == 2 ? 1 : 3;
-        parts["sail_jib"].With(Colors.Sail, Atlas.Cloth).Sail((p, q) =>
-        {
-            var low = jib.Clew * p - new Vector3(0, MathF.Sin(MathF.PI * p) * 0.12f, 0);
-            float across = MathF.Sin(MathF.PI * MathF.Pow(p, 0.8f)), down = Geo.Lerp(0.45f, 0, q) + 0.6f * MathF.Sin(MathF.PI * q);
-            return (Vector3.Lerp(low, new(0, jib.Length, 0), q), new(-belly * across * down, 0, 0));
-        }, jibPanels, per + 1, rows, k => R.SailPattern == SailPattern.Plain ? Colors.Sail : k == 1 ? Colors.Accent : Colors.Sail, Tatters(detail, "jib", false));
-
-        Rope(b, detail, tip - Vector3.Normalize(tip - root) * 0.08f, Mast(Hounds));
-        Rope(b, detail, tip - Vector3.Normalize(tip - root) * 0.1f, Form.PointAtHeight(1, 0.15f), 1.2f);
-        Shrouds(b, detail, Hounds, MastZ - 0.12f, R.Length * 0.045f, R.Length < 9 ? 1 : 3);
     }
 }

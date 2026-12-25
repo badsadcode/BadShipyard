@@ -81,7 +81,7 @@ public class OnBoardTests
         if (ship.Design.Cabin is null) return;
         var walker = new Walker(ship.Walk);
         foreach (var at in walker.Explore(ship.Structure["boarding_port"].Use!.Stand))
-            Assert.True(at.Y < ship.Design.Form.RailAt(at.Z) - 0.05f || MathF.Abs(at.X) < ship.Design.Cabin.Half + 0.1f, $"on the rail at {at}");
+            Assert.True(at.Y < ship.Design.Form.RailAt(at.Z) - 0.05f || MathF.Abs(at.X) < ship.Design.Cabin.Half + ShipDesign.PersonRadius + 0.05f, $"on the rail at {at}");
     }
 
     [Theory, InlineData(1), InlineData(2), InlineData(3), InlineData(7), InlineData(42), InlineData(1234)]

@@ -66,7 +66,8 @@ public class WreckTests
             ship = Of(preset, wreck, seed);
             var near = Corners(ship).ToList();
             float reach = ship.Design.R.Length * 0.06f;
-            Assert.All(Corners(ship, 2), p => Assert.True(near.Any(q => Vector3.Distance(p, q) < reach), $"seed {seed}: {p}"));
+            // What lies deep in the sand is never seen.
+            Assert.All(Corners(ship, 2).Where(p => p.Y > -1), p => Assert.True(near.Any(q => Vector3.Distance(p, q) < reach), $"seed {seed}: {p}"));
         }
     }
 

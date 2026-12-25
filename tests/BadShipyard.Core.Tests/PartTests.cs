@@ -51,19 +51,63 @@ public class PartTests
     [InlineData("kayak", "paddle")]
     [InlineData("coracle", "row_port")]
     [InlineData("gunboat", "steer sail_raise sail_swing jib_raise row_port row_starboard anchor_drop")]
+    [InlineData("cutter", "steer sail_raise sail_swing jib_raise door anchor_drop")]
+    [InlineData("yawl", "steer sail_raise jib_raise door mizzen_raise mizzen_swing mizzen_fill")]
+    [InlineData("ketch", "steer sail_raise jib_raise door mizzen_raise mizzen_swing mizzen_fill")]
+    [InlineData("schooner", "steer sail_raise jib_raise door fore_raise fore_swing fore_fill")]
+    [InlineData("pinisi", "steer sail_raise jib_raise door fore_raise fore_swing fore_fill")]
+    [InlineData("lugger", "steer sail_raise sail_swing jib_raise mizzen_raise mizzen_swing mizzen_fill")]
+    [InlineData("felucca", "steer sail_raise sail_swing sail_fill")]
+    [InlineData("dhow", "steer sail_raise sail_swing sail_fill")]
+    [InlineData("sambuk", "steer sail_raise sail_swing mizzen_raise mizzen_swing mizzen_fill")]
+    [InlineData("baghlah", "steer sail_raise door mizzen_raise mizzen_swing mizzen_fill")]
+    [InlineData("junk", "steer sail_raise sail_swing fore_raise fore_swing fore_fill")]
     public void Ships_have_the_moving_parts_they_need(string preset, string controls) =>
         Assert.Superset(controls.Split(' ').ToHashSet(), Ships.Of(preset).Structure.Controls.Select(c => c.Id).ToHashSet());
 
     [Fact]
     public void Turning_the_helm_to_starboard_turns_the_rudder_blade_to_starboard()
     {
-        foreach (string preset in new[] { "sailing-dinghy", "longship", "sloop", "raft", "gondola", "fishing-boat", "barge", "jolly-boat", "whaleboat", "lifeboat", "karve", "timber-raft", "sampan", "wasen", "fishing-smack", "gunboat" })
+        foreach (string preset in new[] { "sailing-dinghy", "longship", "sloop", "raft", "gondola", "fishing-boat", "barge", "jolly-boat", "whaleboat", "lifeboat", "karve", "timber-raft", "sampan", "wasen", "fishing-smack", "gunboat", "yawl", "schooner", "lugger", "felucca", "sambuk", "baghlah", "junk" })
         {
             var s = Ships.Of(preset).Structure;
             var pose = new Pose(s, new Dictionary<string, float> { ["steer"] = 1 });
             // The blade trails aft of the hinge; to turn to starboard (-X) its end has to go there.
             var tail = Vector3.TransformNormal(-Vector3.UnitZ, pose["rudder"]);
             Assert.True(tail.X < -0.2f, $"{preset}: {tail}");
+        }
+    }
+
+    public static TheoryData<string, string> Rigs()
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var rig in Enum.GetNames<Rig>().Where(r => r is not (nameof(Rig.None) or nameof(Rig.Square)))) foreach (var second in Enum.GetNames<SecondMast>()) data.Add(rig, second);
+        return data;
+    }
+
+    /// <summary>Whatever the rig: sails hang clear of water and heads, get smaller when stowed, and no two of them touch at rest.</summary>
+    [Theory, MemberData(nameof(Rigs))]
+    public void Sails_hang_clear_of_the_sea_the_people_and_each_other(string rig, string second)
+    {
+        foreach (string preset in new[] { "lugger", "ketch", "sambuk", "junk" })
+        {
+            var ship = Ships.Of(ShipPreset.Get(preset).Recipe with { Rig = Enum.Parse<Rig>(rig), SecondMast = Enum.Parse<SecondMast>(second), Seed = 7 });
+            var s = ship.Structure;
+            var pose = new Pose(s);
+            string what = $"{rig} {second} on {preset}";
+            var sails = s.Parts.Where(p => p.Type == "sail").ToList();
+            Assert.Equal(second == "None" ? 1 : 2, sails.Count(p => p.Id is "sail_main" or "sail_mizzen" or "sail_fore"));
+            var points = sails.ToDictionary(p => p.Id, p => ship.Lods[0].Meshes[p.Id].Triangles().SelectMany(t => new[] { t.Item1, t.Item2, t.Item3 }).Select(v => Vector3.Transform(v, pose[p.Id])).ToList());
+            foreach (var (id, at) in points)
+            {
+                Assert.True(at.Min(p => p.Y) > 1, $"{what}: {id} in the water");
+                foreach (var p in at.Where(p => MathF.Abs(p.X) < 0.3f && p.Z < ship.Design.Decks.Max(d => d.Z1) && p.Z > ship.Design.Decks.Min(d => d.Z0)))
+                    Assert.True(p.Y > ship.Design.FloorAt(p.Z) + 0.9f, $"{what}: {id} on deck at {p}");
+            }
+            if (second == "None") return;
+            var other = points.First(p => p.Key is "sail_mizzen" or "sail_fore").Value;
+            float closest = points["sail_main"].Min(a => other.Min(b => Vector3.Distance(a, b)));
+            Assert.True(closest > 0.1f, $"{what}: sails {closest:F2} m apart");
         }
     }
 

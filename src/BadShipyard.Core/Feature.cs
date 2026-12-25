@@ -34,8 +34,7 @@ public abstract class Feature(ShipDesign design)
         if (d.R.Cover is Cover.Bark or Cover.Hide or Cover.Reeds) list.Add(new CoverFeature(d));
         if (d.R.Layout == Layout.Covered) list.Add(new SkinDeckFeature(d));
         if (d.Cabin is not null) list.Add(new CabinFeature(d));
-        if (d.R.Rig == Rig.Square) list.Add(new SquareRig(d));
-        if (d.R.Rig == Rig.Gaff) list.Add(new GaffRig(d));
+        list.AddRange(RigFeature.All(d));
         if (d.R.Steering == Steering.SteeringOar) list.Add(new SteeringOarFeature(d));
         else if (d.R.Steering == Steering.Sweep) list.Add(new SweepFeature(d));
         else if (d.R.Steering == Steering.Pole) list.Add(new PoleFeature(d));

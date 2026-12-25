@@ -64,7 +64,8 @@ public sealed class AwningFeature(ShipDesign design) : Feature(design)
         var deck = D.Decks[0];
         float length = Math.Clamp(R.Length * 0.3f, 1.4f, 5), middle = (deck.Z0 + deck.Z1) / 2;
         if (R.Rig != Rig.None) middle = MathF.Min(middle, RigFeature.Of(D)!.Pole.Z - length / 2 - 0.35f);
-        float z0 = MathF.Max(deck.Z0 + 0.25f, middle - length / 2), z1 = MathF.Max(z0 + 0.8f, middle + length / 2), floor = deck.Height(middle);
+        float first = Stick.All(D) is [_, { Id: "mizzen" } mizzen] ? MathF.Max(deck.Z0, mizzen.Z + 0.1f) : deck.Z0;
+        float z0 = MathF.Max(first + 0.25f, middle - length / 2), z1 = MathF.Max(z0 + 0.8f, middle + length / 2), floor = deck.Height(middle);
         return (z0, z1, MathF.Max(0.3f, MathF.Min(Half(z0), Half(z1))), floor);
         float Half(float z) => MathF.Min(deck.Half(z), Form.Inside(z, floor)) - 0.06f;
     }
@@ -123,7 +124,7 @@ public sealed class LoadFeature(ShipDesign design) : Feature(design)
     {
         var rng = Rng.For(R.Seed, "load");
         var deck = D.Decks[0];
-        float mast = R.Rig == Rig.None ? float.NaN : RigFeature.Of(D)!.Pole.Z;
+        var masts = Stick.All(D);
         var stands = ship.Parts.Where(p => p.Use is not null).Select(p => p.Use!.Stand).ToList();
         var benches = DeckFeature.Thwarts(D);
         // A wide hold has room for a second row.
@@ -146,7 +147,7 @@ public sealed class LoadFeature(ShipDesign design) : Feature(design)
                 if (skip || middle + along > deck.Z1 - 0.2f || wall - x * 2 < Aisle) continue;
                 float across = side * (wall - x);
                 bool Near(float other, float room) => MathF.Abs(other - middle) < along + room;
-                if (benches.Any(b => Near(b.Z, 0.18f)) || !float.IsNaN(mast) && Near(mast, 0.45f)) continue;
+                if (benches.Any(b => Near(b.Z, 0.18f)) || masts.Any(m => Near(m.Z, 0.45f))) continue;
                 if (stands.Any(s => Near(s.Z, 0.34f) && MathF.Abs(s.Y - floor) < 0.7f && (s.X * side > 0.2f || MathF.Abs(s.X) + ShipDesign.PersonRadius > MathF.Abs(across) - x))) continue;
                 // Posts, chests and whatever else is already solid there.
                 if (solids.Occupied(new(across - x, floor + 0.06f, middle - along), new(across + x, floor + high, middle + along))) continue;

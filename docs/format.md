@@ -15,7 +15,7 @@ Metres, right-handed, +Y up, bow towards +Z, port is +X. Y = 0 is the waterline 
 
 Every part is a node below the ship's root, with its pivot where it really turns. Its `extras.ship` has `id`, `type` and `label`. A node `use_<id>` stands where a person stands to use the part, facing it along +Z, with `verb` in its extras.
 
-Types: hull, boarding, bed, table, galley, door, hatch, container, lantern, flag, boom, yard, gaff, sail, rudder, helm, tiller, oar, seat, anchor, rope, capstan, mooring, ramp, awning, pole, cable, cable-end, pulley.
+Types: hull, boarding, bed, table, galley, door, hatch, container, lantern, flag, boom, yard, gaff, sprit, sail, rudder, helm, tiller, oar, seat, anchor, rope, capstan, mooring, ramp, awning, pole, cable, cable-end, pulley.
 
 Paddles and sweeps have the type `oar` too. A sweep hangs below the `rudder` part, which is then the swivel it turns on.
 
@@ -36,6 +36,8 @@ Materials are `ship` and `ship_cloth` (seen from both sides). Colours come from 
 - `moves` lists all nodes that follow. `usedAt` is the part where a person works it.
 - Positive `steer` turns the ship to starboard.
 - `fill` moves the wind to the other side of the sail, with the blend shape `other_side`.
+- The main mast has `sail_raise`, `sail_swing` and `sail_fill`, whatever its rig. A second mast has the same three under its own name: `mizzen_raise` if it stands behind the main mast, `fore_raise` if ahead of it. Its parts end the same way: `sail_mizzen`, `boom_mizzen`.
+- Jibs move together: `jib_raise`, `jib_swing`, `jib_fill`. A topsail goes up last and comes down first with the sail under it.
 
 ## Floating
 

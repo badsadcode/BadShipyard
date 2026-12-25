@@ -65,10 +65,18 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
     // ---------------------------------------------------------------- outer planking
 
     // Closer together at the ends; around a bowl at equal angles.
-    private float[] Stations(int count) => [.. Enumerable.Range(0, count + 1).Select(i => { float t = i / (float)count; return Geo.Lerp(t, 0.5f - 0.5f * MathF.Cos(t * MathF.PI), Form.Bowl ? 1 : 0.45f); })];
+    private float[] Stations(int count) => Stations(Form, count);
+    internal static float[] Stations(HullForm form, int count) => [.. Enumerable.Range(0, count + 1).Select(i => { float t = i / (float)count; return Geo.Lerp(t, 0.5f - 0.5f * MathF.Cos(t * MathF.PI), form.Bowl ? 1 : 0.45f); })];
 
     /// <summary>Girths of the lengthwise edges of the skin at a level of detail.</summary>
     internal float[] Edges(Detail detail) => Lines(detail).Edges;
+    /// <summary>Where the skin at a level of detail, which is flat between its edges, has a height.</summary>
+    internal Vector3 SkinAt(float t, float y, Detail detail)
+    {
+        var points = Edges(detail).Select(u => Form.Point(t, u)).ToArray();
+        int k = Array.FindIndex(points, p => p.Y >= y);
+        return k <= 0 ? Form.PointAtHeight(t, y) : Vector3.Lerp(points[k - 1], points[k], (y - points[k - 1].Y) / MathF.Max(1e-4f, points[k].Y - points[k - 1].Y));
+    }
     /// <summary>How many rows of faces make one bundle of reeds.</summary>
     internal static int PerBundle(Detail detail) => detail.Level switch { 0 => detail.Quality > 0.5f ? 4 : 2, 1 => 2, _ => 1 };
 
@@ -103,6 +111,8 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
         else
         {
             if (top > edges[^3] + 0.02f) edges[^2] = top;
+            // In a deep hull all but the top plank may lie under water; then the paint line gets the edge below.
+            if (painted == edges.Length - 2 && painted > 1 && top > (near.Painted > 0 ? near.Edges[near.Painted] : 0) + 0.03f) painted--;
             // The painted bottom ends where it does close up.
             int k = Math.Max(1, painted);
             float line = near.Painted > 0 ? near.Edges[near.Painted] : 0;
@@ -244,11 +254,15 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
     {
         int rows = D.Cabin is not null ? 1 : detail.Level switch { 0 => detail.Between(2, 5), 1 => 2, _ => 1 };
         var ts = Stations(detail.Stations(R.Length));
+        // Along a level deck the planks keep their height to the ends; what goes on below the floor there is a row of its own.
+        int below = R.Layout == Layout.Flat && Form.Corner == 0 && Planked && detail.Level < 2 ? 1 : 0;
+        rows += below;
         var p = new Vector3[ts.Length, rows + 1];
         for (int i = 0; i < ts.Length; i++)
         {
-            float low = InnerLow(ts[i]), rail = Form.RailY(ts[i]);
-            for (int j = 0; j <= rows; j++) p[i, j] = Inner(ts[i], Geo.Lerp(low, rail, j / (float)rows));
+            float low = InnerLow(ts[i]), rail = Form.RailY(ts[i]), foot = below == 0 ? low : MathF.Min(MathF.Max(low, D.Decks[0].Height(0) - 0.05f), rail);
+            p[i, 0] = Inner(ts[i], low);
+            for (int j = below; j <= rows; j++) p[i, j] = Inner(ts[i], Geo.Lerp(foot, rail, (j - below) / (float)(rows - below)));
         }
         if (!Planked || Form.Corner > 0 && R.Layout == Layout.Open || detail.Level > 1 && D.Cabin is null)
         {
@@ -257,7 +271,7 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
             for (int i = 0; i < ts.Length; i++) (bottom[i, 0], bottom[i, 1]) = (Geo.Mirror(p[i, 0]), p[i, 0]);
             b.With(Colors.Inside * 0.7f, Atlas.Timber).Grid(bottom, (i, k) => Atlas.Timber.Uv(bottom[i, 0].Z, k), false);
         }
-        float width = (R.Freeboard - InnerLow(0.5f)) / rows;
+        float width = (R.Freeboard - InnerLow(0.5f)) / (rows - below);
         b.Band = Atlas.Boards;
         for (int side = 1; side >= -1; side -= 2)
         {

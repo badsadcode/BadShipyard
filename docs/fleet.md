@@ -4,14 +4,14 @@ Every vessel we want, grouped by what has to be built for it. Many share parts, 
 
 ## What works today
 
-37 presets: all of groups 1 and 2 below. `badshipyard presets` lists them.
+48 presets: all of groups 1, 2 and 5 below. `badshipyard presets` lists them.
 
 | Building block | What it covers |
 |---|---|
 | Hulls | round with a pointed or flat stern, flat-bottomed with hard corners and flat ends, round like a bowl, hollowed trunk, logs |
 | Made of | planks, bark or hide over a frame, bundles of reeds, bamboo |
 | Decks | open boat with raised ends, closed deck with a hole to sit in, level deck, or cockpit with cabin. One level |
-| Rigs | one mast with a square sail, or with gaff sail and jib |
+| Rigs | one mast with a square sail; or gaff, lateen, settee, lug, junk or sprit sails on one or two masts, with up to three jibs and topsails |
 | Moving it | oars in pairs, paddles, a double paddle, one long sweep, a pole to push with, a cable to pull on |
 | Steering | tiller, wheel, steering oar, sweep |
 | On deck | cargo, fishing gear, awning, ramps, shields, lifelines, anchor and windlass |
@@ -52,11 +52,11 @@ Needs: a deckhouse that stands on a flat deck, with walls, windows, a door and a
 
 ## 5. Other sails
 
-Needs: lateen, lug, junk and sprit sails, and two masts.
+Done. No preset has a sprit sail; set the rig to sprit on any of them. Three masts, and square sails on more than one, belong to group 8.
 
-- [ ] Lugger, felucca, dhow, sambuk, baghlah
-- [ ] Cutter, ketch, yawl, schooner, pinisi
-- [ ] Chinese junk
+- [x] Lugger, felucca, dhow, sambuk, baghlah
+- [x] Cutter, ketch, yawl, schooner, pinisi
+- [x] Chinese junk
 
 ## 6. Steam and motor
 
@@ -104,4 +104,4 @@ Because historical accuracy should not limit our game ideas.
 
 ## Order
 
-Groups 1 and 2 are done. Next are 6, 4 and 5, which are independent of each other. Group 8 is the large step, and 7, 9 and most of 10 follow from it.
+Groups 1, 2 and 5 are done. Next are 6 and 4, which are independent of each other. Group 8 is the large step, and 7, 9 and most of 10 follow from it.

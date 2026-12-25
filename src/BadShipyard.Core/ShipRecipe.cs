@@ -10,7 +10,10 @@ public enum HullKind { Round, FlatBottom, Dugout, Raft, Bowl }
 public enum Cover { Planks, Bark, Hide, Reeds, Bamboo }
 /// <summary>What is above the bottom boards: nothing, a deck with a cabin under it, one level deck from end to end, or a closed skin with a hole for one person.</summary>
 public enum Layout { Open, Cabin, Flat, Covered }
-public enum Rig { None, Square, Gaff }
+/// <summary>The shape of the sails on every mast.</summary>
+public enum Rig { None, Square, Gaff, Lateen, Settee, Lug, Junk, Sprit }
+/// <summary>A smaller mast behind the main one, a very small one at the stern, or one ahead of the main mast.</summary>
+public enum SecondMast { None, Mizzen, Jigger, Foremast }
 /// <summary>What moves or steers the ship from the stern. A pole does both, where the water is shallow.</summary>
 public enum Steering { None, Tiller, Wheel, SteeringOar, Sweep, Pole }
 public enum Figurehead { BySeed, None, Curl, Dragon, Ferro }
@@ -78,6 +81,11 @@ public sealed record ShipRecipe
 
     // Rig and gear
     public Rig Rig { get; init; } = Rig.None;
+    public SecondMast SecondMast { get; init; }
+    /// <summary>Jibs ahead of the foremost mast.</summary>
+    public int Headsails { get; init; } = 1;
+    /// <summary>A small sail over each gaff.</summary>
+    public bool Topsails { get; init; }
     public float MastHeight { get; init; } = 1;
     public float SailSize { get; init; } = 1;
     public float SailBelly { get; init; } = 0.5f;

@@ -77,7 +77,14 @@ public sealed class DeckFeature(ShipDesign design) : Feature(design)
             b.With(deck.Id == "sole" ? Colors.Deck * 0.86f : Colors.Deck, Atlas.Boards);
             // The coarse skin of a shallow round hull cuts its corners, so the floor stays clear of them.
             float narrow = detail.Level > 1 && R.Draft < 0.3f && !R.Clinker && Form.Corner == 0 ? 0.85f : 1;
-            b.Boarded(deck.Cells(count), deck.Holes, (z, x) => new(x * narrow, deck.Height(z), z), Vector3.UnitY, detail.Level < 2 ? 0.15f : 0.6f);
+            // The skin runs straight from station to station and from plank to plank, so on a wide curve the floor of a level deck would stick out between them.
+            var skin = detail.Level > 0 && R.Layout == Layout.Flat && Form.Corner == 0 ? HullFeature.Stations(Form, detail.Stations(R.Length)).Select(t => new HullFeature(D).SkinAt(t, deck.Height(0), detail)).ToArray() : [];
+            float Within(float z)
+            {
+                int k = Array.FindIndex(skin, p => p.Z >= z);
+                return k <= 0 ? float.MaxValue : Geo.Lerp(skin[k - 1].X, skin[k].X, (z - skin[k - 1].Z) / MathF.Max(1e-4f, skin[k].Z - skin[k - 1].Z)) - 0.02f * R.Beam;
+            }
+            b.Boarded(deck.Cells(count), deck.Holes, (z, x) => new(MathF.CopySign(MathF.Min(MathF.Abs(x) * narrow, MathF.Max(0, Within(z))), x), deck.Height(z), z), Vector3.UnitY, detail.Level < 2 ? 0.15f : 0.6f);
         }
         foreach (var (z, y0, y1, facing) in Steps())
         {

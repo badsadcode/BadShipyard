@@ -4,7 +4,7 @@ Nothing here exists yet.
 
 **Other ships.** [The fleet](fleet.md) lists them all, grouped by what they need. A ship is a `ShipRecipe`, a `HullForm`, and a list of features chosen in `Feature.For`. A feature describes parts, collision and controls in `Describe` and makes triangles in `Build`. Decks, collision, floating data, export and the app take what features give them, so a new kind of ship is mostly new features and a preset.
 
-- *Trading and war ships:* more decks and masts. `ShipDesign` plans one deck and one cabin today; it would need a list of decks with stairs between them, and a rig with several masts.
+- *Trading and war ships:* more decks and masts. `ShipDesign` plans one deck and one cabin today; it would need a list of decks with stairs between them, and a third mast with several sails on each.
 - *Steam and motor boats:* a funnel, paddle wheels or a propeller as a looping control like the oars, and an engine room as a cabin plan.
 - *Several hulls:* outriggers and catamarans. `RaftFeature` shows how something else than a `HullForm` skin can be the hull, but decks and floating data still ask one `HullForm`.
 

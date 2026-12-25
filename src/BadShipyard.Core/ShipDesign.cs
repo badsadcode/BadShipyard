@@ -190,6 +190,11 @@ public sealed class ShipDesign
             Notes.Add("A cable needs a level deck, so there is none.");
             r = r with { Cable = false };
         }
+        if (r.SecondMast != SecondMast.None && r.Rig != Rig.None && (r.Rig == Rig.Square || r.Length < 7))
+        {
+            Notes.Add(r.Rig == Rig.Square ? "Square sails come on one mast only so far." : "There is no room for a second mast on less than 7 metres.");
+            r = r with { SecondMast = SecondMast.None };
+        }
         if (r.Paddles && (r.Layout != Layout.Open || r.Thwarts == 0)) r = r with { Paddles = false };
         return r;
     }

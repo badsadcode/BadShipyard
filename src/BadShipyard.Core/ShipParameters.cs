@@ -12,6 +12,7 @@ public sealed record ChoiceParameter(string Key, string Label, string Group, str
 public static class ShipParameters
 {
     private static bool HasRig(ShipRecipe r) => r.Rig != Rig.None;
+    private static bool HasJibs(ShipRecipe r) => r.Rig is Rig.Gaff or Rig.Lug or Rig.Sprit;
 
     public static readonly NumberParameter[] Numbers =
     [
@@ -43,6 +44,7 @@ public static class ShipParameters
         new("cabinLength", "Cabin length", "On board", "Of the raised roof, as a share of the ship", 0.22f, 0.42f, 0.01f, r => r.CabinLength, (r, v) => r with { CabinLength = v }, r => r.Layout == Layout.Cabin),
         new("oarPairs", "Pairs of oars", "On board", "Or people with paddles. Limited by the room on board", 0, 16, 1, r => r.OarPairs, (r, v) => r with { OarPairs = Geo.Round(v) }, r => r.Layout != Layout.Cabin && r.Hull != HullKind.Raft),
 
+        new("headsails", "Jibs", "Rig", "Sails ahead of the foremost mast", 0, 3, 1, r => r.Headsails, (r, v) => r with { Headsails = Geo.Round(v) }, HasJibs, false),
         new("mastHeight", "Mast", "Rig", "Taller or shorter than usual for this length", 0.6f, 1.4f, 0.01f, r => r.MastHeight, (r, v) => r with { MastHeight = v }, HasRig),
         new("sailSize", "Sail", "Rig", "Larger or smaller than usual for this mast", 0.6f, 1.2f, 0.01f, r => r.SailSize, (r, v) => r with { SailSize = v }, HasRig),
         new("sailBelly", "Wind in sail", "Rig", "How far the sail bulges", 0, 1, 0.01f, r => r.SailBelly, (r, v) => r with { SailBelly = v }, HasRig),
@@ -59,7 +61,9 @@ public static class ShipParameters
         Choice("hull", "Hull", "Build", "Planks on round frames, a flat bottom with hard corners, one hollowed trunk, logs tied together, or a round bowl", r => r.Hull, (r, v) => r with { Hull = v }),
         Choice("cover", "Made of", "Build", "Planks, bark or hide over thin ribs, bundles of reeds, or bamboo for a raft", r => r.Cover, (r, v) => r with { Cover = v }, r => r.Hull != HullKind.Dugout),
         Choice("layout", "Layout", "Build", "An open boat, a deck with a cabin below, one level deck, or closed with a hole for one person. A cabin needs about 10 metres", r => r.Layout, (r, v) => r with { Layout = v }),
-        Choice("rig", "Rig", "Build", "Mast and sails", r => r.Rig, (r, v) => r with { Rig = v }),
+        Choice("rig", "Rig", "Build", "Mast and sails. Lateen and settee hang from a long slanting yard, a junk sail has battens, a sprit sail is held up by a spar across it", r => r.Rig, (r, v) => r with { Rig = v }),
+        Choice("secondMast", "Second mast", "Build", "Mizzen: behind the main mast. Jigger: a very small one at the stern. Foremast: ahead of the main mast. Needs 7 metres", r => r.SecondMast, (r, v) => r with { SecondMast = v }, r => r.Rig is not (Rig.None or Rig.Square)),
+        Switch("topsails", "Topsails", "Build", "A small sail over each gaff", r => r.Topsails, (r, v) => r with { Topsails = v }, r => r.Rig == Rig.Gaff),
         Choice("steering", "Steering", "Build", "What the helmsman holds", r => r.Steering, (r, v) => r with { Steering = v }),
         Switch("paddles", "Paddles", "Build", "In the hands instead of oars on the rail. Needs benches", r => r.Paddles, (r, v) => r with { Paddles = v }, r => r.Layout == Layout.Open && r.Hull != HullKind.Raft),
         Switch("ramps", "Ramps", "Build", "Flat ends that fold down to drive or walk on", r => r.Ramps, (r, v) => r with { Ramps = v }, r => r.Layout == Layout.Flat),

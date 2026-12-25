@@ -4,7 +4,9 @@ Generates boats for games: a hull you can shape, decks and a cabin you can walk 
 
 The same recipe and seed always give the same ship.
 
-![Thirty-seven kinds of boats and ships](docs/images/fleet.png)
+![Forty-eight kinds of boats and ships](docs/images/fleet.png)
+
+![Lugger, felucca, sambuk, junk, ketch and schooner](docs/images/sails.png)
 
 ![Boats of bark, hide, reeds and bamboo](docs/images/light.png)
 
@@ -40,7 +42,7 @@ The command line also lists `presets` and `settings`, renders a `picture` withou
 
 ![The app](docs/images/app.png)
 
-- Pick one of 37 boats and ships, change settings on the left and see the result at once. **Shuffle** changes the seed, **Surprise me** the settings too. A closed lock keeps a setting.
+- Pick one of 48 boats and ships, change settings on the left and see the result at once. **Shuffle** changes the seed, **Surprise me** the settings too. A closed lock keeps a setting.
 - Drag to turn, right-drag to move, wheel to zoom.
 - **Go on board** to walk: W A S D, drag to look, E to use things. Closed doors stop you.
 - **Wear** takes a ship from well kept to barely afloat: peeling paint, nailed-on boards, rust and torn sails. It changes the looks only, not how the ship floats.
@@ -88,9 +90,20 @@ Seed 1, from `badshipyard stats`. The budget is a setting, and the closest level
 | Wasen | 5500 | 2992 / 640 / 272 | 2 | 258 |
 | Sailing dinghy | 6000 | 5296 / 959 / 418 | 10 | 258 |
 | Fishing boat | 10000 | 7815 / 1264 / 456 | 10 | 318 |
-| Fishing smack | 14000 | 10707 / 2026 / 526 | 10 | 414 |
-| Gunboat | 14000 | 6958 / 1687 / 536 | 22 | 366 |
+| Fishing smack | 14000 | 10747 / 2042 / 526 | 10 | 414 |
+| Gunboat | 14000 | 7002 / 1699 / 536 | 22 | 366 |
 | Sloop | 14000 | 7796 / 1809 / 631 | 16 | 624 |
+| Cutter | 16000 | 8555 / 1871 / 632 | 18 | 624 |
+| Yawl | 16000 | 9241 / 2009 / 697 | 20 | 636 |
+| Ketch | 18000 | 10203 / 2109 / 733 | 20 | 656 |
+| Schooner | 20000 | 11626 / 2309 / 789 | 23 | 656 |
+| Pinisi | 24000 | 11838 / 2351 / 745 | 23 | 706 |
+| Lugger | 15000 | 10411 / 1758 / 518 | 13 | 330 |
+| Felucca | 11000 | 4621 / 955 / 413 | 8 | 222 |
+| Dhow | 14000 | 6919 / 1399 / 566 | 8 | 366 |
+| Sambuk | 17000 | 6969 / 1345 / 498 | 10 | 234 |
+| Baghlah | 20000 | 9339 / 2119 / 683 | 16 | 718 |
+| Chinese junk | 18000 | 11294 / 2270 / 852 | 12 | 544 |
 
 Wrecks stay within the same budgets and need one or two draw calls.
 
