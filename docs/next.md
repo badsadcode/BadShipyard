@@ -10,6 +10,6 @@ Nothing here exists yet.
 
 **More for wrecks.** `WreckFeature` makes stranded, broken and skeleton wrecks on flat ground. Oars, shields, steering gear and the anchor are simply gone; they could lie around it. There is no way to climb on or into a wreck by design, and nothing follows a slope.
 
-**Guns.** The guns behind ports have the measurements of the "Ship's cannon" of NoorArmory. Ropes that stop the recoil, shot racks and match tubs exist there and are not placed on the ships yet. `cannon_1` could carry a marker for where the ropes hold on to the ship's side.
+**Guns.** The guns behind ports have the measurements of the "Ship's cannon" of NoorArmory, and there are places for its ropes, shot racks and match tubs. More places, for powder kegs, buckets or rammers, take one line each in `BroadsideFeature.Things` and a shape in `Placeholders`.
 
 **Simulation preset.** The arcade preset has 4 or 8 buoyancy points. A simulation needs more: watertight rooms with volumes and openings for flooding, sail areas with their centres for wind, resistance ahead and sideways, and weights per part. The hull form can already give volumes at any height and heel, so this is mostly more data in `physics` and tests for it.

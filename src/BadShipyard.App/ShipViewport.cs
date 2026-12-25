@@ -34,6 +34,7 @@ public sealed class ShipViewport : OpenGlControlBase, ICustomHitTest
     public Motion Motion { get; } = new();
     public ViewMode Mode { get; set; }
     public Section Section { get; set; }
+    public bool Placeholders { get; set; } = true;
     /// <summary>-1 picks levels by distance, like a game would.</summary>
     public int Level { get; set; } = -1;
     public float WaveStrength { get; set; } = 0.3f;
@@ -220,7 +221,7 @@ public sealed class ShipViewport : OpenGlControlBase, ICustomHitTest
         {
             if (_upload) { _renderer.Upload(Ship); _upload = false; }
             var (eye, target, angle) = Camera();
-            var stats = _renderer.Render(new View((uint)framebuffer, width, height, eye, target) { Mode = Mode, Section = Aboard ? Section.Whole : Section, Level = Aboard ? 0 : Level, Time = time, Waves = WaveStrength, Controls = Motion.Values, Angle = angle });
+            var stats = _renderer.Render(new View((uint)framebuffer, width, height, eye, target) { Mode = Mode, Placeholders = Placeholders, Section = Aboard ? Section.Whole : Section, Level = Aboard ? 0 : Level, Time = time, Waves = WaveStrength, Controls = Motion.Values, Angle = angle });
             if (now - _lastReport > TimeSpan.FromMilliseconds(200))
             {
                 _lastReport = now;

@@ -93,6 +93,7 @@
       <ScrollViewer>
         <StackPanel Margin="14,0,16,14">
           <TextBlock Classes="group" Text="Show" />
+          <CheckBox x:Name="ShowPlaceholders" Content="Placeholders" IsChecked="True" ToolTip.Tip="Plain blue shapes where a game puts its own models. They are not exported." />
           <CheckBox x:Name="ShowPlaces" Content="Interaction points" ToolTip.Tip="Where people stand to use things" />
           <CheckBox x:Name="ShowFloating" Content="Waterline, buoyancy and weight" />
           <CheckBox x:Name="ShowCollision" Content="Collision mesh" />

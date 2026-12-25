@@ -25,6 +25,8 @@ public readonly record struct View(uint Framebuffer, int Width, int Height, Vect
     public float Time { get; init; }
     public float Waves { get; init; }
     public bool Water { get; init; } = true;
+    /// <summary>Shows plain shapes where the game puts its own things.</summary>
+    public bool Placeholders { get; init; }
     public IReadOnlyDictionary<string, float>? Controls { get; init; }
 
     public Matrix4x4 Projection => Matrix4x4.CreatePerspectiveFieldOfView(Angle, Width / (float)Math.Max(1, Height), Math.Clamp(Vector3.Distance(Eye, Target) * 0.02f, 0.05f, 0.5f), 1500);
@@ -46,6 +48,7 @@ public sealed unsafe class ShipRenderer : IDisposable
     private readonly List<GpuMesh> _all = [];
     private readonly Dictionary<(uint, string), int> _locations = [];
     private Dictionary<string, GpuMesh>[] _levels = [];
+    private Dictionary<string, GpuMesh> _placeholders = [];
     private Ship? _ship;
     private Vector3 _centre;
     private float _radius;
@@ -109,6 +112,7 @@ public sealed unsafe class ShipRenderer : IDisposable
         _ship = ship;
         (_centre, _radius) = Cameras.Frame(ship);
         _levels = [.. ship.Lods.Select(l => l.Meshes.ToDictionary(m => m.Key, m => Create(m.Value)))];
+        _placeholders = Placeholders.For(ship).ToDictionary(m => m.Key, m => Create(m.Value));
         var w = ship.Water;
         float[] table = [.. w.CutOut.SelectMany(r => r)];
         _cut = _gl.GenTexture();
@@ -263,6 +267,15 @@ public sealed unsafe class ShipRenderer : IDisposable
                 _gl.DrawElements(wire ? PrimitiveType.Lines : PrimitiveType.Triangles, (uint)(wire ? mesh.Count * 2 : mesh.Count), DrawElementsType.UnsignedInt, null);
                 triangles += mesh.Count / 3;
                 calls++;
+            }
+            // Not part of the ship, so they do not count.
+            foreach (var (id, mesh) in v.Placeholders && level < 2 ? _placeholders : [])
+            {
+                Set(program, "uPart", pose[id]);
+                Set(program, "uFill", 1f);
+                if (color) { Set(program, "uCloth", 0); Set(program, "uTint", wire ? new Vector3(0.36f, 0.72f, 0.95f) : Vector3.One); }
+                _gl.BindVertexArray(wire ? mesh.LineVao : mesh.Vao);
+                _gl.DrawElements(wire ? PrimitiveType.Lines : PrimitiveType.Triangles, (uint)(wire ? mesh.Count * 2 : mesh.Count), DrawElementsType.UnsignedInt, null);
             }
             _gl.Enable(EnableCap.CullFace);
             return new FrameStats(triangles, calls, 0);

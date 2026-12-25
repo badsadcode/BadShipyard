@@ -100,7 +100,7 @@ public static class Exporter
         int Paint(Surface surface) => surface == Surface.Cloth ? cloth : solid;
         var lod = ship.Lods[level];
         var meshes = Meshes(ship, lod, options);
-        var props = options.Props == PropExport.Merged ? [] : Props(ship);
+        var props = options.Props == PropExport.Merged ? [] : Props(ship, options);
         int root = glb.Node(FileName(ship.Recipe.Name), extras: Root());
 
         if (!options.MovingParts)
@@ -182,11 +182,11 @@ public static class Exporter
     private static IEnumerable<ShipPart> Members(Ship ship, ShipProp prop) => ship.Structure.Parts.Where(p => p.Prop == prop.Id);
 
     /// <summary>The loose objects one can see. Without rooms there is no furniture either.</summary>
-    private static List<ShipProp> Props(Ship ship)
+    private static List<ShipProp> Props(Ship ship, ExportOptions options)
     {
         var near = ship.Lods[0].Meshes;
         var drawn = near["hull"].Props.Select(p => p.Prop).ToHashSet();
-        return [.. ship.Structure.Props.Where(p => drawn.Contains(p.Id) || Members(ship, p).Any(m => near.ContainsKey(m.Id)))];
+        return [.. ship.Structure.Props.Where(p => (p.Empty && options.Rooms) || drawn.Contains(p.Id) || Members(ship, p).Any(m => near.ContainsKey(m.Id)))];
     }
 
     /// <summary>The meshes of the parts, without the objects that are nodes of their own or left out.</summary>
@@ -201,6 +201,7 @@ public static class Exporter
     private static JsonObject About(ShipProp prop)
     {
         var about = new JsonObject { ["type"] = prop.Type, ["size"] = V(prop.Size), ["mount"] = prop.Mount.ToString().ToLowerInvariant(), ["tags"] = new JsonArray([.. prop.Tags.Select(t => (JsonNode)t!)]), ["seed"] = prop.Seed };
+        if (prop.Empty) about["empty"] = true;
         if (prop.On is not null) about["on"] = prop.On;
         if (prop.Uses.Count > 0) about["use"] = new JsonArray([.. prop.Uses.Select(u =>
         {
@@ -270,7 +271,7 @@ public static class Exporter
         options = options.Fitting(ship);
         var d = ship.Design;
         string name = FileName(ship.Recipe.Name);
-        var props = options.Props == PropExport.Merged ? [] : Props(ship);
+        var props = options.Props == PropExport.Merged ? [] : Props(ship, options);
         var json = new JsonObject
         {
             ["format"] = "badshipyard", ["version"] = 1, ["name"] = ship.Recipe.Name, ["model"] = name + ".glb",

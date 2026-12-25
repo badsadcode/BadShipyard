@@ -52,6 +52,7 @@ public sealed partial class MainWindow : Window
         for (int i = 0; i < views.Length; i++) { string name = Views[i]; views[i].Click += (_, _) => { View.Look(name); View.Focus(); }; }
         BoardButton.IsCheckedChanged += (_, _) => { if (BoardButton.IsChecked == true) View.Board(); else if (View.Aboard) View.Look("quarter"); };
         View.AboardChanged += () => { BoardButton.IsChecked = View.Aboard; BoardButton.Content = View.Aboard ? "Leave the ship" : "Go on board"; Help(); };
+        ShowPlaceholders.IsCheckedChanged += (_, _) => View.Placeholders = ShowPlaceholders.IsChecked == true;
         ShowPlaces.IsCheckedChanged += (_, _) => Marks.Places = ShowPlaces.IsChecked == true;
         ShowFloating.IsCheckedChanged += (_, _) => Marks.Floating = ShowFloating.IsChecked == true;
         ShowCollision.IsCheckedChanged += (_, _) => Marks.Collision = ShowCollision.IsChecked == true;
@@ -139,6 +140,7 @@ public sealed partial class MainWindow : Window
             Controls.Show(ship.Structure);
             var w = ship.Water;
             bool wreck = ship.Design.IsWreck;
+            ShowPlaceholders.IsEnabled = ship.Structure.Props.Any(p => p.Empty);
             BoardButton.IsEnabled = ShowPlaces.IsEnabled = ShowFloating.IsEnabled = SectionList.IsEnabled = WaveSlider.IsEnabled = PlayAllButton.IsEnabled = RestButton.IsEnabled = !wreck;
             if (wreck) SectionList.SelectedIndex = 0;
             _facts["All levels"].Text = string.Join(" / ", ship.Lods.Select(l => l.Triangles));

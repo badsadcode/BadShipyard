@@ -18,6 +18,10 @@ public sealed class BroadsideFeature(ShipDesign design) : TallFeature(design)
     public const float LoadBeside = 0.5f, LoadAhead = -0.05f;
     /// <summary>Pushing: behind the knob at the end of the barrel.</summary>
     public const float Knob = -1.03f, Pushing = 0.37f;
+    /// <summary>Where the rope that stops the recoil passes behind a gun that is run out. It is held by the ship, and does not roll back.</summary>
+    public static readonly Vector3 RopesAt = new(0, 0.3f, -0.818f);
+    /// <summary>Between two guns: far enough from the loader of this one and from the gunner of the next.</summary>
+    private const float Gap = 1.175f;
     /// <summary>How far it turns to each side in its port, in degrees.</summary>
     public const float Swing = 8;
 
@@ -57,6 +61,9 @@ public sealed class BroadsideFeature(ShipDesign design) : TallFeature(design)
         // Goes along with the gun.
         if (Clear(run)) Station("run", "Run out", run, Gun(Axis, 0), id + "_carriage", Recoil, In());
 
+        ship.Add(id + "_ropes", "ropes", name + " ropes", RopesAt, Quaternion.Identity, id);
+        Things();
+
         ship.Turns(id + "_turn", id, "Turn " + name.ToLowerInvariant(), -up, -Swing, Swing, 0, 1.5f);
         ship.Turns(id + "_raise", id + "_barrel", "Raise " + name.ToLowerInvariant(), -Vector3.UnitX, -5, 15, 0, 2);
         ship.UsedAt(id);
@@ -64,9 +71,36 @@ public sealed class BroadsideFeature(ShipDesign design) : TallFeature(design)
         ship.UsedAt(id + "_fire");
 
         Dictionary<string, float> In() => new() { [id + "_turn"] = 0, [id + "_raise"] = 0, [id + "_recoil"] = Recoil };
-        bool Clear(Vector3 p)
+        // Places for what a game puts beside a gun: shot along the ship's side, and fire within reach of the gunner.
+        void Things()
         {
-            const float room = ShipDesign.PersonRadius + 0.03f;
+            Vector3 rack = new(0.16f, 0.18f, 0.87f), tub = new(0.35f, 1.2f, 0.35f);
+            foreach (int way in new[] { 1, -1 })
+            {
+                float z = On(way * Gap, 0).Z, half = rack.Z / 2;
+                if (z - half < T.GunRoom.Z0 + 0.1f || z + half > T.GunRoom.Z1 - 0.1f) continue;
+                float Wall(float at) => D.Form.Inside(at, T.GunDeckY(D, at) + 0.02f);
+                float a = Wall(z - half), c = Wall(z + half);
+                // Along the planking, which bends inwards towards the ends of the ship.
+                var along = Geo.Turn(up, side * MathF.Atan2(c - a, 2 * half) * 180 / MathF.PI);
+                var against = new Vector3(side * (MathF.Min(Wall(z), (a + c) / 2) - rack.X / 2 - 0.03f), T.GunDeckY(D, z), z);
+                var inboard = On(way * Gap, Vent);
+                if (!Free(against, half + 0.02f) || !Free(inboard, tub.X / 2 + 0.05f)) continue;
+                Place("shot_rack", "shot rack", against, along, rack, "iron");
+                Place("match_tub", "match tub", inboard, home, tub, "fire");
+                return;
+            }
+
+            void Place(string type, string label, Vector3 where, Quaternion turn, Vector3 size, string tag)
+            {
+                string prop = $"prop_{type}_{number}";
+                ship.AddProp(prop, type, $"{name}: {label}", where, turn, size, Mount.Floor, Rng.For(R.Seed, prop).Next(), ["gun", tag]);
+                ship.Props[^1] = ship.Props[^1] with { Empty = true };
+            }
+        }
+        bool Clear(Vector3 p) => Free(p, ShipDesign.PersonRadius + 0.03f);
+        bool Free(Vector3 p, float room)
+        {
             return !D.Decks.First(k => k.Id == "gundeck").Openings.Any(o => p.X + room > o.MinX && p.X - room < o.MaxX && p.Z + room > o.MinZ && p.Z - room < o.MaxZ)
                 && !solids.Occupied(new(p.X - room, p.Y + 0.06f, p.Z - room), new(p.X + room, p.Y + ShipDesign.PersonHeight, p.Z + room));
         }

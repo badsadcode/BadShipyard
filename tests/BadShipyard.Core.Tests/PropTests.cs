@@ -4,7 +4,7 @@ namespace BadShipyard.Core.Tests;
 
 public class PropTests
 {
-    private static readonly HashSet<string> Types = ["barrel", "bedding", "book", "chart", "chest", "crate", "fish_crate", "lantern", "lobster_pot", "net_pile", "rope_coil", "sacks", "shield", "stove"];
+    private static readonly HashSet<string> Types = ["barrel", "bedding", "book", "chart", "chest", "crate", "fish_crate", "lantern", "lobster_pot", "match_tub", "net_pile", "rope_coil", "sacks", "shield", "shot_rack", "stove"];
 
     private static IEnumerable<Vector3> Corners(Ship ship, ShipProp prop, int level)
     {
@@ -36,6 +36,7 @@ public class PropTests
             if (prop.On is { } on) Assert.Contains(on, ids);
 
             var corners = Corners(ship, prop, 0).ToList();
+            if (prop.Empty) { Assert.Empty(corners); continue; }
             Assert.NotEmpty(corners);
             Vector3 min = corners.Aggregate(Vector3.Min), max = corners.Aggregate(Vector3.Max);
             Vector3 low = new(-prop.Size.X / 2, prop.Mount switch { Mount.Wall => -prop.Size.Y / 2, Mount.Ceiling => -prop.Size.Y, _ => 0 }, prop.Mount == Mount.Wall ? 0 : -prop.Size.Z / 2), high = low + prop.Size;
@@ -123,7 +124,7 @@ public class PropTests
     private static JsonNode Model(byte[] glb) => JsonNode.Parse(glb.AsSpan(20, BitConverter.ToInt32(glb, 12)))!;
     private static Dictionary<string, JsonNode> Nodes(JsonNode model) => ((JsonArray)model["nodes"]!).ToDictionary(n => (string)n!["name"]!, n => n!);
 
-    [Theory, InlineData("sloop"), InlineData("barge"), InlineData("longship"), InlineData("fishing-boat"), InlineData("rowboat")]
+    [Theory, InlineData("sloop"), InlineData("barge"), InlineData("longship"), InlineData("fishing-boat"), InlineData("rowboat"), InlineData("pirate-ship")]
     public void Exports_agree_about_the_objects(string preset)
     {
         var recipe = ShipPreset.Get(preset).Recipe;
@@ -164,10 +165,51 @@ public class PropTests
                         // A seat is only a place; a lid or a lantern has a mesh that goes with its object.
                         if (!((string)part!).StartsWith("seat_", StringComparison.Ordinal)) Assert.Equal(way == PropExport.Separate, nodes[(string)part!]["mesh"] is not null);
                     }
-                    if (way == PropExport.Slots) Assert.Null(node["mesh"]); else Assert.True(node["mesh"] is not null || p["parts"] is not null, (string)p["id"]!);
+                    if (way == PropExport.Slots || p["empty"] is not null) Assert.Null(node["mesh"]); else Assert.True(node["mesh"] is not null || p["parts"] is not null, (string)p["id"]!);
                 }
                 if (split) Assert.Equal(ship.PropBoxes.Keys.Append("walk").Order(), Nodes(Model(files[(string)about["collision"]!["props"]!])).Keys.Order());
             }
+    }
+
+    /// <summary>What the game puts beside the guns is in nobody's way, and lies inside the ship on its floor.</summary>
+    [Theory, MemberData(nameof(Ships.PresetsAndSeeds), MemberType = typeof(Ships))]
+    public void Places_beside_the_guns_are_free(string preset, ulong seed)
+    {
+        var ship = Ships.Of(preset, seed);
+        var s = ship.Structure;
+        var guns = s.Parts.Where(p => p.Type == "cannon" && p.Wheeled).ToList();
+        var places = s.Props.Where(p => p.Empty).ToList();
+        Assert.Equal(guns.Count, s.Parts.Count(p => p.Type == "ropes"));
+        if (guns.Count == 0) { Assert.Empty(places); Assert.Empty(Placeholders.For(ship)); return; }
+        // At the ends of the room one or two guns may have to do without.
+        Assert.InRange(places.Count, 2 * (guns.Count - 2), 2 * guns.Count);
+        var walker = new Walker(ship.Walk);
+        Vector2 Flat(Vector3 p) => new(p.X, p.Z);
+        foreach (var p in places)
+        {
+            // Three circles along it are close enough to its shape.
+            foreach (float along in new[] { -0.45f, 0, 0.45f })
+            {
+                var at = Vector3.Transform(new(0, 0, along * p.Size.Z), p.Place);
+                Assert.True(MathF.Abs(at.X) + p.Size.X / 2 < ship.Design.Form.Inside(at.Z, at.Y + 0.02f) + 0.03f, p.Id + " sticks in the planking");
+                foreach (var part in s.Parts.Where(o => o.Use is { } use && MathF.Abs(use.Stand.Y - at.Y) < 1))
+                    Assert.True(Vector2.Distance(Flat(part.Use!.Stand), Flat(at)) > ShipDesign.PersonRadius + p.Size.X / 2 - 0.02f, $"{p.Id} is in the way of {part.Id}");
+                foreach (var other in places.Where(o => o.Id != p.Id)) Assert.True(Vector2.Distance(Flat(other.Position), Flat(at)) > 0.3f, $"{p.Id} and {other.Id}");
+            }
+            if (p.Type == "match_tub") Assert.True(walker.Fits(p.Position + new Vector3(0, 0.02f, 0)), p.Id + " stands in something");
+        }
+        // Stand-ins for all of them, and none in the ship itself.
+        var shapes = Placeholders.For(ship);
+        Assert.Equal(guns.Select(g => g.Id + "_ropes").Append("hull").Order(), shapes.Keys.Order());
+        Assert.DoesNotContain(ship.Lods[0].Meshes.Keys, k => k.EndsWith("_ropes", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Empty_places_are_for_ships_with_rooms()
+    {
+        var recipe = ShipPreset.Get("pirate-ship").Recipe;
+        foreach (bool rooms in new[] { true, false })
+            Assert.Equal(rooms, Exporter.Describe(Ship.Generate(recipe, rooms), new ExportOptions { Rooms = rooms })["props"]!.AsArray().Any(p => p!["empty"] is not null));
     }
 
     [Fact]

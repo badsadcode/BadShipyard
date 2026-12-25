@@ -48,7 +48,9 @@ A `station` is a place without geometry that belongs to a moving part. Its own n
 - `use_cannon_1_load` is at x 0.50, z 0.168: beside the barrel, 5 cm behind the muzzle, looking across it. `when` says run in and straight. The gun is not turned for loading. The muzzle is then about 0.35 m from the ship's side.
 - `use_cannon_1_run`, for pushing it out, is 0.37 m behind the knob of a gun that is run in, at z -2.40. It belongs to the carriage and rolls along with it. On a few ships something stands there and the place is missing at one or two guns.
 - `gunports_port` and `gunports_starboard` open and shut the lids of one side, from 0 to 100 degrees. They are open at rest. A gun that is run out sticks through its port, so run in before closing.
-- Cannons from NoorArmory fit here, tried in Godot. Its "Ship's cannon" (`cannon`, style `naval`) has the same measurements: put it into `cannon_1_carriage` without any offset, take the meshes off `cannon_1_carriage` and `cannon_1_barrel`, and turn its `elevate` along with `cannon_1_raise` (0 there is level). Muzzle and vent then stay within a millimetre of `cannon_1_muzzle` and `cannon_1_vent`. Its pirate cannon goes in the same way, but its muzzle is 0.23 m further back. Ropes that come with a gun (`attachment_ropes`) are fixed to the ship: move them from the gun to `cannon_1`, or they roll back with it.
+- Cannons from NoorArmory fit here, tried in Godot. Its "Ship's cannon" (`cannon`, style `naval`) has the same measurements: put it into `cannon_1_carriage` without any offset, take the meshes off `cannon_1_carriage` and `cannon_1_barrel`, and turn its `elevate` along with `cannon_1_raise` (0 there is level). Muzzle and vent then stay within a millimetre of `cannon_1_muzzle` and `cannon_1_vent`. Its pirate cannon goes in the same way, but its muzzle is 0.23 m further back.
+- `cannon_1_ropes` is a place without a mesh for the rope that stops the recoil, 0.30 m above the deck where it passes behind the carriage. It turns with the gun, but does not roll back with it. NoorArmory's `gun_tackle` goes there without an offset. Export it for the gun you use: the ropes are cut to its length. If they come attached to a gun (`attachment_ropes`), move them here. They are one stiff piece, so a game that shows the recoil has to bend or hide them.
+- Shot racks and match tubs belong beside each gun: see the empty places under loose objects.
 
 **The ship's name.** Ships with several decks have a board with their name on the stern, and `shipName` in the JSON says what it is. It is the name of the recipe. If that is the name of a preset, like "Pirate ship", the seed picks a name. The board has capitals, digits and `- ' . &`; accents are left off, and other letters become spaces. The two ports beside the rudder are only for show.
 
@@ -71,6 +73,7 @@ Chests, barrels, bedding and the like can be swapped for better models. The form
 - `mount`: `floor`, `wall`, `ceiling`, or `surface` for something that stands on something else. Then `on` names the object or built-in part below it.
 - The origin is the middle of the base; for `wall` and `ceiling` it is where the object touches. The front looks along +Z, +Y is up. A lantern hangs 5 cm below the roof, on its hook.
 - `tags`: material and purpose. `seed`: from 0 to 2147483647, the same for the same recipe.
+- `empty`: the ship has no model for this one, only the place for it. The game brings a model along, or leaves the place empty. There is no collision either. The app and `badshipyard picture --placeholders` show plain blue shapes there, which are never exported.
 - `use`, if there is something to do, in the node's own coordinates. A replacement may move these places:
 
   | `kind` | `at` | `facing` |
@@ -94,6 +97,7 @@ Chests, barrels, bedding and the like can be swapped for better models. The form
 | `crate`, `barrel`, `sacks` | floor, surface | Cargo. Crates may be stacked |
 | `fish_crate`, `net_pile`, `lobster_pot`, `rope_coil` | floor, surface | Fishing gear. Fish crates may be stacked. `fish_crate` and `lobster_pot` are single ones |
 | `shield` | wall | Along the rail of longships |
+| `shot_rack`, `match_tub` | floor | Empty places beside each gun behind a port, `prop_shot_rack_1` for `cannon_1`: a rack along the ship's side, its length along Z, and a tub within reach of the gunner. Models with these names from NoorArmory fit as they are. At the ends of the deck a gun may have none |
 
 Not loose objects:
 - what the ship needs: helm, tiller, rudder, windlass, capstan, cannons, anchor, oars, paddles, pole, mast, rigging, cleats, ramps;

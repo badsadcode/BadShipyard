@@ -23,7 +23,7 @@ const string help = """
               --no-physics  --no-collision  --no-lods  --godot-collision  --shared-texture
               --props separate|merged|slots     loose objects: own nodes, part of the hull, or empty nodes only
     picture:  --view <name>,<name>  or  all    --size 1280x720   --level 0|1|2   --lods
-              --section lengthwise|belowdeck   --wire   --no-water   --waves 0..1
+              --section lengthwise|belowdeck   --wire   --placeholders   --no-water   --waves 0..1
               --move <control>=<0..1>          --eye x,y,z --target x,y,z
     """;
 try { return Run(args); }
@@ -134,7 +134,7 @@ static int Picture(Arguments a)
     var names = views == "all" ? Cameras.For(ship.Design).ToArray() : views.Split(',');
     int[] levels = a.Flag("--lods") ? [0, 1, 2] : [int.Parse(a.Value("--level") ?? "0")];
     var section = (a.Value("--section") ?? "whole").ToLowerInvariant() switch { "whole" => Section.Whole, "lengthwise" => Section.Lengthwise, "belowdeck" => Section.BelowDeck, _ => throw new FormatException("--section is lengthwise or belowdeck.") };
-    bool wire = a.Flag("--wire"), water = !a.Flag("--no-water");
+    bool wire = a.Flag("--wire"), placeholders = a.Flag("--placeholders"), water = !a.Flag("--no-water");
     float waves = float.Parse(a.Value("--waves") ?? "0.35");
     string tag = a.Value("--tag") ?? "";
     a.Done();
@@ -153,7 +153,7 @@ static int Picture(Arguments a)
                 var ride = Waves.Ride(ship, 3, waves);
                 (from, to) = (Vector3.Transform(from, ride), Vector3.Transform(to, ride));
             }
-            var (picture, stats) = snapshot.Take(new View(0, width, height, from, to) { Mode = wire ? ViewMode.Wireframe : ViewMode.Shaded, Level = level, Section = section, Water = water, Waves = waves, Time = 3, Controls = controls, Angle = aboard ? 1.15f : View.FieldOfView });
+            var (picture, stats) = snapshot.Take(new View(0, width, height, from, to) { Mode = wire ? ViewMode.Wireframe : ViewMode.Shaded, Level = level, Section = section, Placeholders = placeholders, Water = water, Waves = waves, Time = 3, Controls = controls, Angle = aboard ? 1.15f : View.FieldOfView });
             string path = Path.Combine(folder, $"{Exporter.FileName(recipe.Name)}_{name}{(tag == "" ? "" : "_" + tag)}{(levels.Length > 1 ? $"_lod{level}" : "")}.png");
             File.WriteAllBytes(path, picture.ToPng());
             Console.WriteLine($"{path}  {stats.Triangles} triangles, {stats.DrawCalls} draw calls");

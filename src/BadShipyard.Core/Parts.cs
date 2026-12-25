@@ -47,6 +47,8 @@ public sealed record PropUse(string Kind, Vector3 At, Vector3? Facing = null);
 /// <param name="On">The object or built-in part it stands on.</param>
 public sealed record ShipProp(string Id, string Type, string Label, Vector3 Position, Quaternion Rotation, Vector3 Size, Mount Mount, int Seed, IReadOnlyList<string> Tags, string? On, IReadOnlyList<PropUse> Uses)
 {
+    /// <summary>Only the place for an object, which the game brings along. The ship has no model for it.</summary>
+    public bool Empty { get; init; }
     public Matrix4x4 Place => Matrix4x4.CreateFromQuaternion(Rotation) * Matrix4x4.CreateTranslation(Position);
 }
 
