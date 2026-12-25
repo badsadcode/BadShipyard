@@ -94,6 +94,10 @@ public sealed record ShipRecipe
     public bool Paddles { get; init; }
     public Steering Steering { get; init; } = Steering.None;
     public bool Anchor { get; init; } = true;
+    /// <summary>A crew walks around it to weigh the anchor. Needs a wide deck.</summary>
+    public bool Capstan { get; init; }
+    /// <summary>Guns that turn on a pivot and fire over the rail, as many as find a place.</summary>
+    public int Guns { get; init; }
     public bool Shields { get; init; }
     public Figurehead Figurehead { get; init; } = Figurehead.None;
 

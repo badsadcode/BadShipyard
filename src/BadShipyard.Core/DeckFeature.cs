@@ -60,6 +60,8 @@ public sealed class DeckFeature(ShipDesign design) : Feature(design)
     // Between two benches rather than on one.
     private float BoardingZ(IReadOnlyList<(float Z, float Y)> benches)
     {
+        // Between the rowers and the gun.
+        if (R is { Guns: > 0, OarPairs: > 0 } && benches.Count == 0) return D.Decks[0].Z1 - OarFeature.GunRoom + 0.6f;
         if (benches.Count < 2) return D.MidZ + 0.5f;
         int k = Enumerable.Range(0, benches.Count - 1).MinBy(i => MathF.Abs((benches[i].Z + benches[i + 1].Z) / 2 - D.MidZ));
         return (benches[k].Z + benches[k + 1].Z) / 2;

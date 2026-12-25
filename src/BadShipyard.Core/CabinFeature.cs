@@ -232,6 +232,19 @@ public sealed class CabinFeature(ShipDesign design) : Feature(design)
                 b.Beam(new(side * (C.Half - 0.035f), w.B0, (w.A0 + w.A1) / 2), new(side * (C.Half - 0.035f), w.B1, (w.A0 + w.A1) / 2), 0.03f, 0.03f, Vector3.UnitZ, false);
             }
         }
+        if (rooms)
+        {
+            // From below one looks under the foot of the side walls, past the edge of the ceiling.
+            b.With(inside * 0.8f, Atlas.Timber);
+            foreach (int side in new[] { -1, 1 })
+                foreach (var w in SideWall())
+                    b.Quad(new(side * C.Half, w.Lo0, w.A0), new(side * C.Half, w.Lo1, w.A1), new(side * (C.Half - C.Thick), w.Lo1, w.A1), new(side * (C.Half - C.Thick), w.Lo0, w.A0), -Vector3.UnitY, 0.2f, 0.4f);
+            // The door closes against these, and the hatch above a sill.
+            foreach (int side in new[] { -1, 1 })
+                b.With(Colors.Trim, Atlas.Timber).Box(new(MathF.Min(side * C.DoorHalf, side * (C.DoorHalf - 0.025f)), C.CockpitSole, C.Aft + 0.05f), new(MathF.Max(side * C.DoorHalf, side * (C.DoorHalf - 0.025f)), C.RoofTop, C.Aft + C.Thick), false);
+            b.Box(new(-C.DoorHalf, C.CockpitSole - 0.01f, C.Aft + 0.05f), new(C.DoorHalf, C.CockpitSole + 0.02f, C.Aft + C.Thick), false);
+            b.Box(new(-C.DoorHalf - 0.02f, C.RoofTop + Camber - 0.03f, C.HatchEnd), new(C.DoorHalf + 0.02f, C.RoofTop + Camber + 0.032f, C.HatchEnd + 0.025f), false);
+        }
         b.Band = Atlas.Boards;
         b.Wall([new(D.DeckY(C.Front) - 0.09f, C.Roof + 0.02f, -C.Half, C.Half, -C.Half, C.Half)], [], (y, x) => new(x, y, C.Front), Vector3.UnitZ, C.Thick, wall, inside, rooms);
         float[] bends = detail.Close ? [-C.Half * 0.55f, 0, C.Half * 0.55f] : [0];
@@ -272,7 +285,7 @@ public sealed class CabinFeature(ShipDesign design) : Feature(design)
         if (!detail.Close) return;
         // Runners for the hatch.
         float end = MathF.Min(C.Front, C.HatchEnd * 2 - C.Aft);
-        foreach (int side in new[] { -1, 1 }) b.Beam(new(side * (C.DoorHalf + 0.03f), C.RoofTop + Camber * 0.95f, z0), new(side * (C.DoorHalf + 0.03f), C.RoofTop + Camber * 0.95f, end), 0.05f, 0.06f, Vector3.UnitY);
+        foreach (int side in new[] { -1, 1 }) b.Beam(new(side * (C.DoorHalf + 0.03f), C.RoofTop + Camber * 0.95f, z0), new(side * (C.DoorHalf + 0.03f), C.RoofTop + Camber * 0.95f, end), 0.05f, 0.074f, Vector3.UnitY);
 
         void Arch(float z, float from, float to)
         {
@@ -306,6 +319,8 @@ public sealed class CabinFeature(ShipDesign design) : Feature(design)
         hatch.With(Colors.Deck * 0.94f, Atlas.Boards).Boarded([new(0, length, -half, half, -half, half)], [], (z, x) => new(x, 0.05f, z), Vector3.UnitY);
         if (detail.Rooms) hatch.Boarded([new(0, length, -half, half, -half, half)], [], (z, x) => new(x, 0, z), -Vector3.UnitY);
         hatch.With(Colors.Trim, Atlas.Timber);
+        // Hangs down to the top of the door.
+        if (detail.Rooms) hatch.Box(new(-C.DoorHalf + 0.01f, -Camber - 0.03f, 0), new(C.DoorHalf - 0.01f, 0, 0.03f), false);
         Vector3[] c = [new(-half, 0, 0), new(half, 0, 0), new(half, 0, length), new(-half, 0, length)];
         for (int i = 0; i < 4; i++) hatch.Quad(c[i], c[(i + 1) % 4], c[(i + 1) % 4] + new Vector3(0, 0.05f, 0), c[i] + new Vector3(0, 0.05f, 0), (c[i] + c[(i + 1) % 4]) / 2 - new Vector3(0, 0, length / 2), 0.1f, 0.25f);
         if (detail.Close) hatch.Box(new(-0.14f, 0.05f, 0.05f), new(0.14f, 0.085f, 0.09f), false);

@@ -131,7 +131,7 @@ public static class Exporter
             if (options.Interactions && level == 0)
                 foreach (var part in ship.Structure.Parts)
                     if (part.Use is { } use)
-                        glb.Node("use_" + part.Id, root, null, use.Stand, Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(use.Facing.X, use.Facing.Z)), null, new JsonObject { ["ship"] = Named(part, new JsonObject { ["use"] = part.Id, ["verb"] = use.Verb }) });
+                        glb.Node("use_" + part.Id, root, null, use.Stand, Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(use.Facing.X, use.Facing.Z)), null, new JsonObject { ["ship"] = Named(part, new JsonObject { ["use"] = part.Id, ["verb"] = use.Verb }, true) });
             if (options.Animations && level == 0)
                 foreach (var c in ship.Structure.Controls) glb.Animation(c.Id, c.Seconds, c.Tracks.Select(t => (nodes[t.Part], t)));
         }
@@ -146,8 +146,10 @@ public static class Exporter
         }
 
         // Whoever swaps an object finds here what else has to go.
-        JsonObject Named(ShipPart part, JsonObject about)
+        JsonObject Named(ShipPart part, JsonObject about, bool place = false)
         {
+            if (place && part.Use?.When is { } when) about["when"] = When(when);
+            if (!place && part.Climb is { } climb) about["climb"] = Steps(climb);
             if (part.Prop is { } prop && props.Any(p => p.Id == prop)) about["prop"] = prop;
             return about;
         }
@@ -172,6 +174,9 @@ public static class Exporter
             }
         }
     }
+
+    private static JsonObject When(IReadOnlyDictionary<string, float> values) => new(values.Select(v => KeyValuePair.Create(v.Key, (JsonNode?)N(v.Value))));
+    private static JsonObject Steps(Climb climb) => new() { ["first"] = N(climb.First), ["every"] = N(climb.Every), ["steps"] = climb.Steps };
 
     private static IEnumerable<ShipPart> Members(Ship ship, ShipProp prop) => ship.Structure.Parts.Where(p => p.Prop == prop.Id);
 
@@ -298,6 +303,8 @@ public static class Exporter
                 part["rotation"] = new JsonArray(N(p.Rotation.X), N(p.Rotation.Y), N(p.Rotation.Z), N(p.Rotation.W));
                 if (p.Box is { } box) part["box"] = new JsonObject { ["min"] = V(box.Min), ["max"] = V(box.Max) };
                 if (p.Use is { } use) part["use"] = new JsonObject { ["verb"] = use.Verb, ["stand"] = V(use.Stand), ["look"] = V(use.Look), ["facing"] = V(use.Facing) };
+                if (p.Use?.When is { } when) part["use"]!["when"] = When(when);
+                if (p.Climb is { } climb) part["climb"] = Steps(climb);
                 return (JsonNode)part;
             })]);
             json["controls"] = new JsonArray([.. ship.Structure.Controls.Select(c => (JsonNode)new JsonObject

@@ -41,14 +41,17 @@ public abstract class Feature(ShipDesign design)
         else if (d.R.Steering != Steering.None) list.Add(new RudderFeature(d));
         if (d.Cabin is null && d.R.Layout != Layout.Covered && (d.R.OarPairs > 0 || d.R.Shields)) list.Add(new OarFeature(d));
         if (!d.Form.HasTransom || d.R.Figurehead != Figurehead.None) list.Add(new StemheadFeature(d));
+        if (d.R.Capstan) list.Add(new CapstanFeature(d));
         if (d.R.Anchor) list.Add(new AnchorFeature(d));
         list.Add(new MooringFeature(d));
         if (d.R.Ramps) list.Add(new RampFeature(d));
         if (d.R.Cable) list.Add(new CableFeature(d));
         if (d.R.Lifelines) list.Add(new LifelineFeature(d));
         if (d.Cabin is null && d.R.Awning) list.Add(new AwningFeature(d));
+        if (d.R.Guns > 0 && !raft && d.R.Layout != Layout.Covered) list.Add(new CannonFeature(d));
         // Last of the things on deck: it looks for room between them.
         if (d.Cabin is null && d.R.Load != Load.None) list.Add(new LoadFeature(d));
+        list.Add(new ClimbFeature(d));
         if (d.R.Wear > 0) list.Add(new WearFeature(d));
         return list;
     }

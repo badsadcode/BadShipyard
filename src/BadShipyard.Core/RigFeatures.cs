@@ -27,7 +27,7 @@ public abstract class RigFeature(ShipDesign design, Stick stick) : Feature(desig
     protected virtual float Rake => 0;
     /// <summary>Where the ropes meet the mast.</summary>
     protected virtual float Hounds => MastTop * 0.93f;
-    internal (float Z, float Top, float Foot, float Radius) Pole => (MastZ, MastTop, Foot, MastRadius);
+    internal (float Z, float Top, float Foot, float Radius, string Id, string Label) Pole => (MastZ, MastTop, Foot, MastRadius, At.Id, At.Label);
     /// <summary>What the main sail hangs on: half its length, its radius, and how far the sail reaches from it.</summary>
     internal abstract (float Half, float Radius, float Drop) Spar { get; }
     protected Vector3 Mast(float y) => new(At.X, y, MastZ + Rake * (y - Foot));
@@ -112,24 +112,45 @@ public abstract class RigFeature(ShipDesign design, Stick stick) : Feature(desig
         b.With(Palette.Hemp * 0.82f, Atlas.Rope).Tube([from, to], _ => (0.009f + R.Length * 0.0007f) * thick * (detail.Close ? 1 : 1.25f), 3, false, false);
     }
 
+    /// <summary>Height between two steps in the shrouds, and of the first above the rail.</summary>
+    internal const float StepEvery = 0.42f;
+    private const float StepFirst = 0.55f;
+
+    /// <summary>Where the shrouds with steps are fixed: distance from the mast, and between them. Null without steps.</summary>
+    protected virtual (float Behind, float Every)? Stepped => null;
+
+    /// <summary>The ropes on one side that carry steps, and how high these are.</summary>
+    internal (Vector3[] Feet, Vector3 Top, float[] Heights)? Steps(int side)
+    {
+        if (Stepped is not { } s || R.Length < 9) return null;
+        Vector3[] feet = [.. Enumerable.Range(0, 3).Select(i => ShroudFoot(side, MastZ - s.Behind - i * s.Every))];
+        var heights = new List<float>();
+        for (float y = feet[0].Y + StepFirst; y < Hounds - 0.9f; y += StepEvery) heights.Add(y);
+        return heights.Count == 0 ? null : (feet, ShroudTop(side, Hounds), [.. heights]);
+    }
+
+    private Vector3 ShroudFoot(int side, float z)
+    {
+        float rail = Form.RailAt(z);
+        return new Vector3(side * (Form.HalfBreadth(z, rail) + 0.02f), rail + 0.02f, z);
+    }
+
+    private Vector3 ShroudTop(int side, float hounds) => Mast(hounds) + new Vector3(side * MastRadius * 0.5f, 0, 0);
+
     /// <summary>Shrouds from the mast to the rail, with steps to climb on when there are faces to spare.</summary>
     protected void Shrouds(MeshBuilder b, Detail detail, float hounds, float first, float every, int count, bool steps = true)
     {
         for (int side = -1; side <= 1; side += 2)
         {
-            var feet = Enumerable.Range(0, count).Select(i =>
-            {
-                float z = first - i * every, rail = Form.RailAt(z);
-                return new Vector3(side * (Form.HalfBreadth(z, rail) + 0.02f), rail + 0.02f, z);
-            }).ToArray();
+            var feet = Enumerable.Range(0, count).Select(i => ShroudFoot(side, first - i * every)).ToArray();
             foreach (var foot in feet)
             {
-                Rope(b, detail, foot, Mast(hounds) + new Vector3(side * MastRadius * 0.5f, 0, 0));
+                Rope(b, detail, foot, ShroudTop(side, hounds));
                 if (detail.Close && detail.Quality > 0.15f) b.With(Colors.Trim * 0.8f, Atlas.Timber).Box(foot - new Vector3(0.035f, 0.02f, 0.05f), foot + new Vector3(0.035f, 0.16f, 0.05f), false);
             }
             if (!steps || !detail.Close || detail.Quality < 0.45f || R.Length < 9) continue;
             var lost = Rng.For(R.Seed, $"lost steps {side}");
-            for (float y = feet[0].Y + 0.55f; y < hounds - 0.9f; y += 0.42f)
+            for (float y = feet[0].Y + StepFirst; y < hounds - 0.9f; y += StepEvery)
             {
                 if (lost.Chance(R.Wear * 0.4f)) continue;
                 Vector3 At(int i) { var top = Mast(hounds); float s = (y - feet[i].Y) / (top.Y - feet[i].Y); return Vector3.Lerp(feet[i], top, s); }
@@ -161,6 +182,7 @@ public sealed class SquareRig(ShipDesign design, Stick stick) : RigFeature(desig
         ship.Controls.Add(new Control("sail_fill", "sail_main", "Fill sail", "fill", Vector3.UnitZ, 0, 1, 0, "share", 1.2f, false, [new Track("sail_main", TrackPath.Fill, [0, 1], [Vector4.Zero, Vector4.UnitX])]));
     }
 
+    protected override (float, float)? Stepped => (0.35f, R.Length * 0.045f);
     private float YardRadius => 0.018f + 0.0042f * R.Length;
 
     public override void Build(PartMeshes parts, Detail detail)

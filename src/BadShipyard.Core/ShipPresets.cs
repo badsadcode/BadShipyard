@@ -180,10 +180,10 @@ public sealed record ShipPreset(string Id, string Label, string Group, string Ab
             Name = "Fishing smack", Layout = Layout.Flat, Length = 13.5f, Beam = 4.1f, Draft = 1.05f, Freeboard = 1.2f, Keel = 0.45f, SheerBow = 0.85f, SheerStern = 0.35f, RockerBow = 0.6f, RockerStern = 0.9f, BowRake = 0.7f, BowCurve = 2.2f, SternRake = 0.7f, Transom = 0.55f, Fullness = 0.65f,
             Bilge = 0.5f, Deadrise = 0.45f, Flare = 0.12f, Strakes = 9, Clinker = false, Bulwark = 0.6f, Thwarts = 0, Rig = Rig.Gaff, OarPairs = 0, Steering = Steering.Tiller, Load = Load.Fishing, Palette = "Tarred", TriangleBudget = 14000,
         }),
-        new("gunboat", "Gunboat", UnderSail, "Low and open, rowed or sailed. The foredeck is free for a gun", new ShipRecipe
+        new("gunboat", "Gunboat", UnderSail, "Low and open, rowed or sailed, with a gun on the foredeck", new ShipRecipe
         {
-            Name = "Gunboat", Layout = Layout.Flat, Length = 13.5f, Beam = 3.6f, Draft = 0.6f, Freeboard = 0.95f, Keel = 0.2f, SheerBow = 0.3f, SheerStern = 0.25f, RockerBow = 0.7f, RockerStern = 0.8f, BowRake = 0.7f, BowCurve = 2, SternRake = 0.35f, Transom = 0.68f, Fullness = 0.65f,
-            Bilge = 0.6f, Deadrise = 0.2f, Flare = 0.1f, Strakes = 8, Clinker = false, Bulwark = 0.6f, Thwarts = 0, Rig = Rig.Gaff, MastHeight = 0.85f, OarPairs = 6, Steering = Steering.Tiller, Palette = "Lime white", HullColor = "#2f3a44", TrimColor = "#d8b45a", TriangleBudget = 14000,
+            Name = "Gunboat", Layout = Layout.Flat, Length = 13.5f, Beam = 4, Draft = 0.6f, Freeboard = 0.95f, Keel = 0.2f, SheerBow = 0.3f, SheerStern = 0.25f, RockerBow = 0.7f, RockerStern = 0.8f, BowRake = 0.7f, BowCurve = 2, SternRake = 0.35f, Transom = 0.68f, Fullness = 0.65f,
+            Bilge = 0.6f, Deadrise = 0.2f, Flare = 0.1f, Strakes = 8, Clinker = false, Bulwark = 0.6f, Thwarts = 0, Rig = Rig.Gaff, Headsails = 0, MastHeight = 0.85f, OarPairs = 6, Guns = 1, Steering = Steering.Tiller, Palette = "Lime white", HullColor = "#2f3a44", TrimColor = "#d8b45a", TriangleBudget = 14000,
         }),
         new("sloop", "Sloop", UnderSail, "One mast, a deck to walk on and a cabin to sleep in", new ShipRecipe
         {
@@ -215,7 +215,7 @@ public sealed record ShipPreset(string Id, string Label, string Group, string Ab
         new("pinisi", "Pinisi", UnderSail, "A big trader from Sulawesi: two masts, seven sails and a high bow", new ShipRecipe
         {
             Name = "Pinisi", Length = 26, Beam = 7, Draft = 1.9f, Freeboard = 2, Keel = 0.5f, SheerBow = 2, SheerStern = 1.1f, RockerBow = 0.85f, RockerStern = 0.9f, BowRake = 4.4f, BowCurve = 1.4f, SternRake = 2, Transom = 0.68f, Fullness = 0.72f,
-            Bilge = 0.55f, Deadrise = 0.35f, Flare = 0.12f, Strakes = 12, Clinker = false, Layout = Layout.Cabin, CabinLength = 0.27f, Thwarts = 0, Rig = Rig.Gaff, SecondMast = SecondMast.Foremast, Headsails = 3, Topsails = true, MastHeight = 0.74f, OarPairs = 0, Steering = Steering.Wheel,
+            Bilge = 0.55f, Deadrise = 0.35f, Flare = 0.12f, Strakes = 12, Clinker = false, Layout = Layout.Cabin, CabinLength = 0.27f, Thwarts = 0, Rig = Rig.Gaff, SecondMast = SecondMast.Foremast, Headsails = 3, Topsails = true, MastHeight = 0.74f, OarPairs = 0, Steering = Steering.Wheel, Capstan = true,
             Palette = "Lime white", TriangleBudget = 24000,
         }),
         new("lugger", "Lugger", OtherSails, "Tan sails that reach ahead of their masts. Quick to set, loved by fishermen and smugglers", new ShipRecipe

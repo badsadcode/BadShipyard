@@ -9,11 +9,12 @@ public sealed class AnchorFeature(ShipDesign design) : Feature(design)
     private float Z => Form.StemZ(R.Freeboard) - 0.10f * R.Length - 0.12f;
     private Vector3 Block { get { float rail = Form.RailAt(Z); return new(-Form.HalfBreadth(Z, rail) - 0.06f - Size * 0.2f, rail + 0.02f, Z); } }
 
+    private Vector3? Capstan => CapstanFeature.Place(D);
     private Vector3? Windlass
     {
         get
         {
-            if (D.Cabin is not { } c) return null;
+            if (D.Cabin is not { } c || Capstan is not null) return null;
             float mast = R.Rig is Rig.None or Rig.Square ? c.Front + 0.72f : Stick.All(D).Max(s => s.Z);
             // With room to stand between the two.
             float z = MathF.Max(Geo.Lerp(mast + 0.3f, Form.StemZ(D.DeckY(c.Fore)), 0.42f), mast + 0.0085f * R.Length + 0.9f);
@@ -28,7 +29,7 @@ public sealed class AnchorFeature(ShipDesign design) : Feature(design)
         var reach = new Vector3(x, floor, Z);
         // On open boats the bow is too narrow to stand in, so one leans over from the end of the floor.
         if (D.Cabin is null) { float z = MathF.Min(Z, D.Decks.Max(d => d.Z1) - 0.35f); reach = new(0, D.FloorAt(z), z); }
-        ship.Add("anchor", "anchor", "Anchor", block - new Vector3(0, slack, 0), use: Windlass is null ? new Interaction(reach, block, "Drop anchor") : null, box: (new(-Size * 0.35f, -Size * 1.2f, -Size * 0.5f), new(Size * 0.35f, 0, Size * 0.5f)));
+        ship.Add("anchor", "anchor", "Anchor", block - new Vector3(0, slack, 0), use: Windlass is null && Capstan is null ? new Interaction(reach, block, "Drop anchor") : null, box: (new(-Size * 0.35f, -Size * 1.2f, -Size * 0.5f), new(Size * 0.35f, 0, Size * 0.5f)));
         ship.Add("anchor_line", "rope", "Anchor line", block);
         var line = new Track("anchor_line", TrackPath.Scale, [0, 1], [new(1, slack, 1, 0), new(1, drop + slack, 1, 0)]);
         if (Windlass is { } at)
@@ -37,6 +38,12 @@ public sealed class AnchorFeature(ShipDesign design) : Feature(design)
             ship.Add("windlass", "capstan", "Windlass", at, use: new Interaction(new(0, D.DeckY(at.Z - 0.55f), at.Z - 0.55f), at, "Drop anchor"), box: (new(-0.5f, -0.3f, -0.3f), new(0.5f, 0.3f, 0.3f)));
             ship.Slides("anchor_drop", "anchor", "Anchor", -Vector3.UnitY, 0, drop, 0, 4, line, ship.Turning("windlass", Vector3.UnitX, 0, 1080, 0));
             ship.UsedAt("windlass");
+        }
+        else if (Capstan is not null)
+        {
+            // Pushed forwards the capstan heaves in; letting go turns it back.
+            ship.Slides("anchor_drop", "anchor", "Anchor", -Vector3.UnitY, 0, drop, 0, 12, line, ship.Turning("capstan", -Vector3.UnitY, 0, drop / (MathF.Tau * CapstanFeature.Drum) * 360, 0));
+            ship.UsedAt("capstan");
         }
         else ship.Slides("anchor_drop", "anchor", "Anchor", -Vector3.UnitY, 0, drop, 0, 3, line);
         // The line is stretched from a one-metre piece, so its resting shape is short.

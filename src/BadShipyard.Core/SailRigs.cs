@@ -10,6 +10,7 @@ public abstract class HeadsailRig(ShipDesign design, Stick stick) : RigFeature(d
     protected abstract float BoomLength { get; }
     protected float BoomRadius => (0.016f + 0.0042f * R.Length) * (At.Main ? 1 : Geo.Lerp(0.5f, 1, At.Size));
     /// <summary>Jibs belong to the mast nearest to the bow.</summary>
+    internal bool HasBowsprit => Count > 0;
     private int Count => R.SecondMast == SecondMast.Foremast == (At.Id == "fore") && At.Id != "mizzen" ? R.Headsails : 0;
 
     protected static float Scaled(float t) => Geo.Lerp(Furled, 1, t);
@@ -113,6 +114,7 @@ public abstract class HeadsailRig(ShipDesign design, Stick stick) : RigFeature(d
 /// <summary>A four-cornered mainsail between boom and gaff, and jibs ahead of the mast.</summary>
 public sealed class GaffRig(ShipDesign design, Stick stick) : HeadsailRig(design, stick)
 {
+    protected override (float, float)? Stepped => At.Size > 0.7f && (R.SecondMast != SecondMast.Jigger || At.Main) ? (0.12f, R.Length * 0.045f) : null;
     private const float Peak = 36;
 
     private bool Topsail => R.Topsails && At.Size > 0.6f && MastTop > 7;
@@ -356,6 +358,7 @@ public sealed class LugRig(ShipDesign design, Stick stick) : HeadsailRig(design,
 /// <summary>A four-cornered sail held up by a spar from the foot of the mast to its far upper corner. To stow it the sail is pulled in to the mast and the spar stays up.</summary>
 public sealed class SpritRig(ShipDesign design, Stick stick) : HeadsailRig(design, stick)
 {
+    protected override (float, float)? Stepped => At.Size > 0.7f && (R.SecondMast != SecondMast.Jigger || At.Main) ? (0.12f, R.Length * 0.045f) : null;
     private const float Rise = 0.42f, Gathered = 0.1f;
 
     protected override float MastTop => MathF.Max((0.6f + 0.8f * R.Length) * R.MastHeight * At.Size, At.Main ? 0 : Low + 2.4f);

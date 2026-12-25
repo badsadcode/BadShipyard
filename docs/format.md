@@ -16,13 +16,34 @@ Metres, right-handed, +Y up, bow towards +Z, port is +X. Y = 0 is the waterline 
 
 Every part is a node below the ship's root, with its pivot where it really turns. Its `extras.ship` has `id`, `type` and `label`. A node `use_<id>` stands where a person stands to use the part, facing it along +Z, with `verb` in its extras.
 
-Types: hull, boarding, bed, table, galley, door, hatch, container, lantern, flag, boom, yard, gaff, sprit, sail, rudder, helm, tiller, oar, seat, anchor, rope, capstan, mooring, ramp, awning, pole, cable, cable-end, pulley.
+Types: hull, boarding, bed, table, galley, door, hatch, container, lantern, flag, boom, yard, gaff, sprit, sail, rudder, helm, tiller, oar, seat, anchor, rope, capstan, mooring, ramp, awning, pole, cable, cable-end, pulley, shrouds, station, cannon, carriage, gun, muzzle, vent.
 
 Paddles and sweeps have the type `oar` too. A sweep hangs below the `rudder` part, which is then the swivel it turns on.
 
 A cable ferry has the part `cable`, with `cable_bow` and `cable_stern` at its two ends. The rope is drawn 2.5 m past the ship. To reach the shores, a game hides that one and draws its own through the two ends.
 
 Materials are `ship` and `ship_cloth` (seen from both sides). Colours come from vertex colours times the shared texture.
+
+## Crew at work
+
+A `station` is a place without geometry that belongs to a moving part. Its own node goes along with that part, +Z being where the person looks; its `use_` node stays where the person walks to. All distances below are the same on every ship.
+
+**Capstan.** `capstan` replaces the windlass on ships that have one, and `anchor_drop` turns it. A windlass has the type `capstan` too, so tell them apart by `id`. The six stations `capstan_bar_1` to `capstan_bar_6` are 1.05 m from its middle, with the bars 1.02 m above the deck. Put a sailor below each station and they walk round with it: anticlockwise seen from above to heave in, which is `anchor_drop` going down to 0. One round brings in 1.07 m of rope. The clip is faster than people walk; a crew that takes 16 s for a round moves the control by 0.065 m a second. The deck may rise or fall by up to 0.18 m from the middle of the circle to its edge.
+
+**Cannons.** `cannon_1` and so on turn on a pivot and fire over the rail.
+
+- `cannon_1_turn` in degrees, positive to starboard from where the gun points at rest, which may be ahead, astern or to a side. Its range leaves out masts, the helmsman and rails that are too high. It does not know of ropes, sails or rowers.
+- `cannon_1_raise` from -5 to 15 degrees. `cannon_1_recoil` from 0, run out, to 0.42 m, run in.
+- `cannon_1_muzzle` is the point the shot leaves, along +Z. `cannon_1_vent` is where it is lit. Both follow all three controls.
+- Barrel: 1.0 m above the deck, 1.35 m long and 0.09 m more with the knob.
+- Places: `use_cannon_1` to aim, on the port side of the gun, and `use_cannon_1_fire` on its starboard side. Both are beside the breech, 0.62 m from the barrel and clear of the recoil.
+- `use_cannon_1_load` is 1.5 m in front of the muzzle, looking at it. That place only exists on deck when the gun is run in and often turned inboard. `when` in its extras, and in `use` in the JSON, has the values to set first: `{ "cannon_1_turn": 150, "cannon_1_raise": 0, "cannon_1_recoil": 0.42 }`.
+
+**Shrouds.** `shrouds_port`, `shrouds_starboard`, and the same with `fore` or `mizzen` for a second mast, are the ropes with steps. The node is on the rail at the middle rope, with +Y up along it and +Z looking inboard: a climber is outside and moves along +Y. `climb` in the extras and the JSON says where the steps are:
+
+    "climb": { "first": 0.55, "every": 0.43, "steps": 17 }
+
+Metres along +Y; `steps` counts those wide enough for two feet. `use_shrouds_port` is on deck by the rail. Worn ships have lost some steps, and a small triangle budget draws none, but the numbers stay.
 
 ## Loose objects
 
@@ -60,7 +81,7 @@ Chests, barrels, bedding and the like can be swapped for better models. The form
 | `shield` | wall | Along the rail of longships |
 
 Not loose objects:
-- what the ship needs: helm, tiller, rudder, windlass, anchor, oars, paddles, pole, mast, rigging, cleats, ramps;
+- what the ship needs: helm, tiller, rudder, windlass, capstan, cannons, anchor, oars, paddles, pole, mast, rigging, cleats, ramps;
 - what is built in and follows the hull: bunks, chart table, galley, thwarts, cockpit benches, stairs, doors;
 - what is shaped to this one ship: awning, figurehead, pennant, the net drying over the rail.
 
@@ -80,6 +101,7 @@ For collision, use `collision.props` from the JSON instead of `collision.model`.
 - `pole` pushes off the ground about 1.4 m below the water. One round of `haul` turns the pulleys once, which is about 1.1 m of cable.
 - `ramp_bow` and `ramp_stern` fold down in degrees. The ramps are not part of the collision file: give them their own body in a game that lets things drive over them.
 - `rest` is the value the ship is exported with.
+- Godot fills every clip with the rest pose of all other moving parts when it imports one, so that a second control undoes the first. Remove the tracks of nodes that are not in `moves`, as `godot/boat.gd` does.
 - `moves` lists all nodes that follow. `usedAt` is the part where a person works it.
 - Positive `steer` turns the ship to starboard.
 - `fill` moves the wind to the other side of the sail, with the blend shape `other_side`.

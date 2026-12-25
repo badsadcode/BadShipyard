@@ -55,6 +55,7 @@ func _check(file: String) -> void:
 		_expect(absf(boat.player.get_animation(c.id).length - c.seconds) < 0.01, c.id + " has another length")
 		_expect(boat.player.get_animation(c.id).get_track_count() > 0, c.id + " moves nothing")
 	if boat.data.has("controls"): _controls(boat)
+	_stations(boat)
 	_props(boat)
 
 	sea.visible = not d.has("wreck")
@@ -79,6 +80,21 @@ func _check(file: String) -> void:
 	if d.get("props", []).size() > 0: await _swap(boat, id)
 	boat.free()
 	checked += 1
+
+## A place that moves with a gun or a capstan comes to where the person stands.
+func _stations(boat: Boat) -> void:
+	for p: Dictionary in boat.data.get("parts", []):
+		if p.type != "station": continue
+		var when: Dictionary = p.use.get("when", {})
+		var before := {}
+		for id: String in when:
+			for c: Dictionary in boat.data.controls: if c.id == id: before[id] = c.rest
+			boat.control(id, when[id])
+		var place := boat.model.find_child(p.id, true, false) as Node3D
+		var stand := boat.use_place(p.id)
+		var moved := boat.model.global_transform.affine_inverse() * place.global_transform
+		_expect(moved.origin.distance_to(stand.position) < 0.02 and moved.basis.z.dot(stand.basis.z) > 0.999, "%s is at %s, not %s" % [p.id, moved.origin, stand.position])
+		for id: String in before: boat.control(id, before[id])
 
 ## Loose objects are where the json says, unscaled, and tell the same in the model.
 func _props(boat: Boat) -> void:
@@ -153,8 +169,34 @@ func _controls(boat: Boat) -> void:
 		var expected := home * Quaternion(Boat._vector(c.axis), deg_to_rad(goal - c.rest))
 		_expect(absf(part.quaternion.dot(expected)) > 0.999, "%s turns to %s, not %s" % [c.id, part.quaternion, expected])
 		boat.control(c.id, c.rest)
+	# Engines thin out keys and take the short way between two rotations, so whatever turns far has to be watched all the way.
+	for turning: Array in [["anchor_drop", "windlass"], ["anchor_drop", "capstan"], ["cannon_1_turn", "cannon_1"], ["cannon_2_turn", "cannon_2"]]:
+		var part := boat.model.find_child(turning[1], true, false) as Node3D
+		if part == null or not boat.player.has_animation(turning[0]): continue
+		for c: Dictionary in boat.data.controls:
+			if c.id != turning[0]: continue
+			var last := Quaternion.IDENTITY
+			var axis := Vector3.ZERO
+			var first := 0.0
+			var steady := true
+			for i in 201:
+				boat.control(c.id, lerpf(c.min, c.max, i / 200.0))
+				if i > 0:
+					var by := (last.inverse() * part.quaternion).normalized()
+					if by.w < 0: by = -by
+					if i == 1: axis = by.get_axis(); first = by.get_angle()
+					elif absf(by.get_angle() - first) > 0.02 or by.get_axis().dot(axis) < 0.99: steady = false
+				last = part.quaternion
+			_expect(steady and first > 0.001, turning[1] + " does not turn steadily")
+			boat.control(c.id, c.rest)
 	for sail: MeshInstance3D in boat.model.find_children("sail_*", "MeshInstance3D", true, false):
 		_expect(sail.get_blend_shape_count() == 1, sail.name + " cannot fill from the other side")
+	if boat.player.has_animation("steer") and boat.player.has_animation("sail_swing"):
+		var rudder := boat.model.find_child("rudder", true, false) as Node3D
+		boat.control("steer", 20)
+		var turned := rudder.quaternion
+		boat.control("sail_swing", 10)
+		_expect(rudder.quaternion.is_equal_approx(turned), "the sail undoes the rudder")
 	if boat.player.has_animation("sail_fill"):
 		boat.control("sail_fill", 1)
 		var sail := boat.model.find_child("sail_main", true, false) as MeshInstance3D

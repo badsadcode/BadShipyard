@@ -10,6 +10,6 @@ Nothing here exists yet.
 
 **More for wrecks.** `WreckFeature` makes stranded, broken and skeleton wrecks on flat ground. Oars, shields, steering gear and the anchor are simply gone; they could lie around it. There is no way to climb on or into a wreck by design, and nothing follows a slope.
 
-**Cannons.** A feature that puts a carriage on deck, with controls `cannon_1_turn`, `cannon_1_raise`, `cannon_1_recoil` and a place to use it. Gun ports need holes in the hull side; decks and cabin walls can have holes already, the hull cannot. The muzzle would be a new kind of point in the JSON.
+**Gun ports.** `CannonFeature` has guns on pivots along the middle of the deck, firing over the rail. A row of guns along each side needs holes in the hull with lids; decks and cabin walls can have holes already, the hull cannot. A gun behind a port turns only a little, and there has to be room to run it in and load it.
 
 **Simulation preset.** The arcade preset has 4 or 8 buoyancy points. A simulation needs more: watertight rooms with volumes and openings for flooding, sail areas with their centres for wind, resistance ahead and sideways, and weights per part. The hull form can already give volumes at any height and heel, so this is mostly more data in `physics` and tests for it.

@@ -50,7 +50,7 @@ public class PartTests
     [InlineData("sampan", "steer scull")]
     [InlineData("kayak", "paddle")]
     [InlineData("coracle", "row_port")]
-    [InlineData("gunboat", "steer sail_raise sail_swing jib_raise row_port row_starboard anchor_drop")]
+    [InlineData("gunboat", "steer sail_raise sail_swing row_port row_starboard anchor_drop cannon_1_turn cannon_1_raise cannon_1_recoil")]
     [InlineData("cutter", "steer sail_raise sail_swing jib_raise door anchor_drop")]
     [InlineData("yawl", "steer sail_raise jib_raise door mizzen_raise mizzen_swing mizzen_fill")]
     [InlineData("ketch", "steer sail_raise jib_raise door mizzen_raise mizzen_swing mizzen_fill")]

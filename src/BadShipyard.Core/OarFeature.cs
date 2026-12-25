@@ -7,6 +7,8 @@ public sealed class OarFeature : Feature
 {
     private readonly record struct Station(int Index, float Seat, float Lock);
 
+    /// <summary>What rowers leave free at the bow for a gun.</summary>
+    internal const float GunRoom = 4.6f;
     private const float Spacing = 0.96f;
     private readonly List<Station> _stations = [];
     private readonly bool _chests, _paddles;
@@ -26,7 +28,8 @@ public sealed class OarFeature : Feature
         {
             _chests = true;
             var deck = design.Decks[0];
-            float aft = deck.Z0 + 1.5f, room = deck.Z1 - 0.45f - aft;
+            // With a gun the rowers sit further aft, so that the foredeck is free for it and its crew.
+            float aft = deck.Z0 + 1.5f, room = deck.Z1 - (R.Guns > 0 ? GunRoom : 0.45f) - aft;
             int pairs = Math.Min(R.OarPairs, Math.Max(0, (int)(room / Spacing) + 1));
             float first = aft + (room - (pairs - 1) * Spacing) / 2;
             for (int i = 0; i < pairs; i++) _stations.Add(new Station(i + 1, first + i * Spacing, first + i * Spacing - 0.36f));

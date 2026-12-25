@@ -31,6 +31,9 @@ public sealed class Solids
     /// <summary>Whether a box added before stands here.</summary>
     public bool Occupied(Vector3 min, Vector3 max) => _boxes.Any(b => b.Min.X < max.X && b.Max.X > min.X && b.Min.Y < max.Y && b.Max.Y > min.Y && b.Min.Z < max.Z && b.Max.Z > min.Z);
 
+    /// <summary>Keeps a place free: nothing is solid here, but whoever asks is told that it is taken.</summary>
+    public void Reserve(Vector3 min, Vector3 max) => _boxes.Add((min, max));
+
     public void Box(Vector3 min, Vector3 max)
     {
         _boxes.Add((min, max));

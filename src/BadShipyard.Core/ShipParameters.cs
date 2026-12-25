@@ -44,6 +44,8 @@ public static class ShipParameters
         new("cabinLength", "Cabin length", "On board", "Of the raised roof, as a share of the ship", 0.22f, 0.42f, 0.01f, r => r.CabinLength, (r, v) => r with { CabinLength = v }, r => r.Layout == Layout.Cabin),
         new("oarPairs", "Pairs of oars", "On board", "Or people with paddles. Limited by the room on board", 0, 16, 1, r => r.OarPairs, (r, v) => r with { OarPairs = Geo.Round(v) }, r => r.Layout != Layout.Cabin && r.Hull != HullKind.Raft),
 
+        new("guns", "Cannons", "On board", "On slides that turn, firing over the rail. As many as find a place with room for the crew", 0, 4, 1, r => r.Guns, (r, v) => r with { Guns = Geo.Round(v) }, r => r.Layout != Layout.Covered && r.Hull is not (HullKind.Raft or HullKind.Bowl) && r.Wreck == Wreck.None, false),
+
         new("headsails", "Jibs", "Rig", "Sails ahead of the foremost mast", 0, 3, 1, r => r.Headsails, (r, v) => r with { Headsails = Geo.Round(v) }, HasJibs, false),
         new("mastHeight", "Mast", "Rig", "Taller or shorter than usual for this length", 0.6f, 1.4f, 0.01f, r => r.MastHeight, (r, v) => r with { MastHeight = v }, HasRig),
         new("sailSize", "Sail", "Rig", "Larger or smaller than usual for this mast", 0.6f, 1.2f, 0.01f, r => r.SailSize, (r, v) => r with { SailSize = v }, HasRig),
@@ -73,6 +75,7 @@ public static class ShipParameters
         Choice("load", "Load", "Build", "What stands on the floor, with a way left to walk", r => r.Load, (r, v) => r with { Load = v }, r => r.Layout != Layout.Cabin),
         Switch("clinker", "Lapped planks", "Build", "Clinker-built like Norse ships. Costs more triangles than flush planks", r => r.Clinker, (r, v) => r with { Clinker = v }),
         Switch("anchor", "Anchor", "Build", "Hangs at the bow", r => r.Anchor, (r, v) => r with { Anchor = v }),
+        Switch("capstan", "Capstan", "Build", "Stands on deck instead of a windlass, and a crew walks around it to weigh the anchor. Needs a deck about 3 metres wide", r => r.Capstan, (r, v) => r with { Capstan = v }, r => r.Layout is Layout.Cabin or Layout.Flat),
         Switch("shields", "Shields", "Build", "Along the rail", r => r.Shields, (r, v) => r with { Shields = v }, r => r.Layout == Layout.Open),
         Choice("figurehead", "Figurehead", "Build", "On a pointed stem. Ferro is the iron comb of a gondola", r => r.Figurehead, (r, v) => r with { Figurehead = v }),
         Choice("wreck", "Wreck", "Build", "Decoration for beaches and the sea floor: one still object that cannot float", r => r.Wreck, (r, v) => r with { Wreck = v }),

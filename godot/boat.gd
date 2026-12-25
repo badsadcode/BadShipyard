@@ -27,6 +27,13 @@ func _init(json_path: String) -> void:
 	# Exported with "collision inside the model": that body would push against the hull around it. Here the shapes come from the collision file.
 	for body: StaticBody3D in model.find_children("*", "StaticBody3D", true, false): body.free()
 	player = model.find_child("AnimationPlayer", true, false)
+	# Godot adds the rest pose of all other parts to every clip. Without that, one control does not undo another.
+	for c: Dictionary in data.get("controls", []):
+		if player == null or not player.has_animation(c.id): continue
+		var clip := player.get_animation(c.id)
+		for track in range(clip.get_track_count() - 1, -1, -1):
+			var path := clip.track_get_path(track)
+			if not String(path.get_name(path.get_name_count() - 1)) in c.moves: clip.remove_track(track)
 	_own = model.find_children("*", "MeshInstance3D", true, false)
 
 	# The coarser files only lend their meshes to the nodes of the first one, so moving parts keep working.

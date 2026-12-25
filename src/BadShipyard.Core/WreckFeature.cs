@@ -369,7 +369,7 @@ public sealed class WreckFeature : Feature
         var rig = RigFeature.Of(D);
         if (rig is null) return;
         var rng = Rng.For(R.Seed, "wreck mast");
-        var (z, top, _, r) = rig.Pole;
+        var (z, top, _, r, _, _) = rig.Pole;
         float snap = MathF.Min(top * 0.5f, D.FloorAt(z) + rng.Range(0.9f, 1.9f) * Math.Clamp(R.Length / 12, 0.6f, 1.25f)), turn = rng.Range(-0.7f, 0.5f);
         var piece = _pieces.First(p => Holds(p, z, snap) || p.To == 1);
         var b = parts.Hull;
@@ -386,7 +386,7 @@ public sealed class WreckFeature : Feature
             b.Tube([at with { Y = snap - r * 0.3f }, at + new Vector3(MathF.Cos(a) * r * 0.25f, snap + high, MathF.Sin(a) * r * 0.25f)], k => r * (k == 0 ? 0.48f : 0.05f), 4, false);
         }
         // Of a second mast only the stump is left.
-        foreach (var (at, _, _, stout) in RigFeature.All(D).Skip(1).Select(o => o.Pole))
+        foreach (var (at, _, _, stout, _, _) in RigFeature.All(D).Skip(1).Select(o => o.Pole))
         {
             var part = _pieces.FirstOrDefault(p => Holds(p, at, D.FloorAt(at)), piece);
             float high = D.FloorAt(at) + Rng.For(R.Seed, "second stump").Range(0.4f, 1.6f);

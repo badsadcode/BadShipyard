@@ -7,6 +7,8 @@ public enum Surface { Solid, Cloth }
 /// <summary>Where a person stands to use something, and what they look at. In ship coordinates.</summary>
 public sealed record Interaction(Vector3 Stand, Vector3 Look, string Verb)
 {
+    /// <summary>Values that controls need to have first, for a gun that is turned inboard to be loaded.</summary>
+    public IReadOnlyDictionary<string, float>? When { get; init; }
     public Vector3 Facing => Geo.Safe((Look - Stand) with { Y = 0 }, Vector3.UnitZ);
 }
 
@@ -20,7 +22,13 @@ public sealed record ShipPart(string Id, string Type, string Label, string? Pare
 {
     /// <summary>The loose object this part belongs to. If that is replaced, this part goes with it.</summary>
     public string? Prop { get; init; }
+    public Climb? Climb { get; init; }
 }
+
+/// <summary>Steps along a part's own +Y.</summary>
+/// <param name="First">Metres from the part's origin to the first one.</param>
+/// <param name="Steps">How many are wide enough for two feet.</param>
+public sealed record Climb(float First, float Every, int Steps);
 
 public enum Mount { Floor, Wall, Ceiling, Surface }
 
@@ -113,10 +121,14 @@ public sealed class ShipStructure
     {
         // Keys at most 90 degrees apart, because engines take the short way round between two rotations.
         int steps = Math.Max(2, (int)MathF.Ceiling((max - min) / 90));
+        bool far = max - min > 170;
         var home = this[part].Rotation;
         return Sampled(part, TrackPath.Rotation, steps, t =>
         {
             var q = home * Geo.Turn(axis, Geo.Lerp(min, max, t) - rest);
+            // Godot leaves out keys on a steady turn, also so many that the short way is then the wrong one.
+            // The same rotation with the opposite sign at every other key keeps it from that.
+            if (far && Geo.Round(t * steps) % 2 == 1) q = -q;
             return new Vector4(q.X, q.Y, q.Z, q.W);
         });
     }

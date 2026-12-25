@@ -26,8 +26,8 @@ internal static class Shaders
             vec3 s = p.xyz * 0.5 + 0.5;
             if (s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0 || s.z > 1.0) return 1.0;
             vec2 step = 1.0 / vec2(textureSize(uShadow, 0));
-            float sum = 0.0;
-            for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) sum += texture(uShadow, vec3(s.xy + vec2(x, y) * step * 1.3, s.z - 0.0006));
+            float sum = 0.0; // Less bias and sails ripple; twice as much and the sun shines through a cabin roof.
+            for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) sum += texture(uShadow, vec3(s.xy + vec2(x, y) * step * 1.3, s.z - 0.00025));
             return sum / 9.0;
         }
         vec3 sky(vec3 ray) {

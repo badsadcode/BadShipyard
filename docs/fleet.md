@@ -14,17 +14,17 @@ Every vessel we want, grouped by what has to be built for it. Many share parts, 
 | Rigs | one mast with a square sail; or gaff, lateen, settee, lug, junk or sprit sails on one or two masts, with up to three jibs and topsails |
 | Moving it | oars in pairs, paddles, a double paddle, one long sweep, a pole to push with, a cable to pull on |
 | Steering | tiller, wheel, steering oar, sweep |
-| On deck | cargo, fishing gear, awning, ramps, shields, lifelines, anchor and windlass |
+| On deck | cargo, fishing gear, awning, ramps, shields, lifelines, anchor and windlass, capstan, cannons on pivots |
 
 ## 1. Presets from what is there
 
-Done. The gunboat has a free foredeck; its gun comes with group 9.
+Done.
 
 - [x] Rowboat, sailing dinghy, log raft, dugout canoe, gondola, cargo barge, longship, knarr, sloop
 - [x] Skiff, punt, dory, jolly boat, longboat, whaleboat, lifeboat
 - [x] Faering, karve, snekkja
 - [x] Sampan, Japanese wasen, waka, mokoro
-- [x] Timber raft, pontoon, fishing smack, gunboat without its gun
+- [x] Timber raft, pontoon, fishing smack, gunboat
 - [x] Cable ferry (the ferry with a rope and pulleys)
 
 ## 2. Other materials and light hulls
@@ -78,7 +78,7 @@ Needs: many oars drawn cheaply, in one to three banks, oar ports, and a ram.
 
 ## 8. Big sailing ships
 
-Needs: a list of decks with stairs between them, castles fore and aft, several masts with several sails each, and shrouds one can climb. Over 30 m long, so budgets and draw calls need a new look.
+Needs: a list of decks with stairs between them, castles fore and aft, several masts with several sails each. Shrouds can be climbed already, but end at the mast without a top to stand on. Over 30 m long, so budgets and draw calls need a new look.
 
 - [ ] Phoenician merchant ship, Roman merchant ship, cog, hulk, nef, buss
 - [ ] Caravel, carrack, galleon, fluyt, pinnace, polacca
@@ -87,9 +87,9 @@ Needs: a list of decks with stairs between them, castles fore and aft, several m
 
 ## 9. Warships
 
-Needs: group 8, plus cannons that turn, rise and recoil, and gun ports, which are holes in the hull side.
+Needs: group 8, plus rows of guns on carriages behind gun ports, which are holes in the hull side. Guns on pivots, which fire over the rail, exist.
 
-- [ ] Gunboat, bomb ketch, sloop-of-war, corvette, frigate
+- [ ] Bomb ketch, sloop-of-war, corvette, frigate
 - [ ] Fourth-, third-, second- and first-rate warship
 
 ## 10. Not in any history book
