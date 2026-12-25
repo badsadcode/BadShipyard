@@ -8,17 +8,20 @@ namespace BadShipyard.Core;
 public enum HullKind { Round, FlatBottom, Dugout, Raft, Bowl }
 /// <summary>What the body is made of. Bark and hide are stretched over thin ribs, reeds are tied into bundles; bamboo is for rafts.</summary>
 public enum Cover { Planks, Bark, Hide, Reeds, Bamboo }
-/// <summary>What is above the bottom boards: nothing, a deck with a cabin under it, one level deck from end to end, or a closed skin with a hole for one person.</summary>
-public enum Layout { Open, Cabin, Flat, Covered }
+/// <summary>What is above the bottom boards: nothing, a deck with a cabin under it, one level deck from end to end, a closed skin with a hole for one person,
+/// or several decks: a hold, a gun deck, the main deck, and raised decks with rooms under them at both ends.</summary>
+public enum Layout { Open, Cabin, Flat, Covered, Decks }
 /// <summary>The shape of the sails on every mast.</summary>
 public enum Rig { None, Square, Gaff, Lateen, Settee, Lug, Junk, Sprit }
 /// <summary>A smaller mast behind the main one, a very small one at the stern, or one ahead of the main mast.</summary>
 public enum SecondMast { None, Mizzen, Jigger, Foremast }
 /// <summary>What moves or steers the ship from the stern. A pole does both, where the water is shallow.</summary>
 public enum Steering { None, Tiller, Wheel, SteeringOar, Sweep, Pole }
-public enum Figurehead { BySeed, None, Curl, Dragon, Ferro }
+public enum Figurehead { BySeed, None, Curl, Dragon, Ferro, Mermaid }
 /// <summary>Things that stand on the floor.</summary>
 public enum Load { None, Cargo, Fishing }
+/// <summary>What flies from the main mast.</summary>
+public enum Flag { Pennant, JollyRoger }
 public enum SailPattern { BySeed, Plain, Stripes, Halves }
 /// <summary>Not a ship to sail but one still object: whole and on its side, in two parts, or little more than ribs.</summary>
 public enum Wreck { None, Stranded, Broken, Skeleton }
@@ -98,6 +101,9 @@ public sealed record ShipRecipe
     public bool Capstan { get; init; }
     /// <summary>Guns that turn on a pivot and fire over the rail, as many as find a place.</summary>
     public int Guns { get; init; }
+    /// <summary>Guns behind ports along each side of a gun deck.</summary>
+    public int Broadside { get; init; }
+    public Flag Flag { get; init; }
     public bool Shields { get; init; }
     public Figurehead Figurehead { get; init; } = Figurehead.None;
 

@@ -99,6 +99,32 @@ public class OnBoardTests
         }
     }
 
+    [Theory, InlineData(1), InlineData(42)]
+    public void Decks_of_a_big_ship_have_headroom_and_ways_up_and_down(ulong seed)
+    {
+        var ship = Ships.Of("pirate-ship", seed);
+        var d = ship.Design;
+        Assert.NotNull(d.Tall);
+        Assert.Empty(d.Notes);
+        var walker = new Walker(ship.Walk);
+        foreach (var deck in d.Decks)
+        {
+            var places = Reached(ship).Where(p => p.Z > deck.Z0 && p.Z < deck.Z1 && MathF.Abs(p.Y - deck.Height(p.Z)) < 0.03f).ToList();
+            Assert.True(places.Count > 1000, $"{places.Count} places on the {deck.Label}");
+            Assert.True(places.Count(p => walker.Headroom(p) > d.R.Headroom - 0.06f) > places.Count * 0.8f, deck.Id);
+            // From there one gets back to the rail. Between the crates one could be stuck, but not in the middle.
+            if (deck.Id is not ("hold" or "quarterdeck")) continue;
+            Assert.True(Near(walker.Explore(places.MinBy(p => MathF.Abs(p.X) + MathF.Abs(p.Z - d.MidZ))), ship.Structure["boarding_port"].Use!.Stand), deck.Id);
+        }
+        Assert.All(Reached(ship), p => Assert.True(p.Y < d.TopAt(p.Z) - 0.05f || d.Tall!.Outdoors.Any(f => MathF.Abs(p.Z - f.Top) < 3.2f), $"on the rail at {p}"));
+    }
+
+    [Fact]
+    public void Every_seed_gives_a_big_ship_its_decks()
+    {
+        for (ulong seed = 1; seed <= 200; seed++) Assert.NotNull(new ShipDesign(ShipPreset.Get("pirate-ship").Recipe with { Seed = seed }).Tall);
+    }
+
     [Fact]
     public void Seeds_use_all_colours()
     {

@@ -135,6 +135,67 @@ public sealed class MeshBuilder(bool plain = false, Stain? stain = null)
         _indices.Clear(); _indices.AddRange(kept.Select(i => place[i]));
     }
 
+    /// <summary>
+    /// Cuts openings through the faces built since there were <paramref name="from"/> triangles. An opening is a box; what lies inside goes.
+    /// </summary>
+    public void CutOut(int from, IReadOnlyList<(Vector3 Min, Vector3 Max)> holes)
+    {
+        if (holes.Count == 0) return;
+        int[] faces = [.. _indices.Skip(from * 3)];
+        _indices.RemoveRange(from * 3, faces.Length);
+        foreach (var t in faces.Chunk(3))
+        {
+            Vector3 a = _vertices[t[0]].Position, b = _vertices[t[1]].Position, c = _vertices[t[2]].Position, min = Vector3.Min(a, Vector3.Min(b, c)), max = Vector3.Max(a, Vector3.Max(b, c));
+            var near = holes.Where(h => h.Min.X < max.X && h.Max.X > min.X && h.Min.Y < max.Y && h.Max.Y > min.Y && h.Min.Z < max.Z && h.Max.Z > min.Z).ToList();
+            if (near.Count == 0) { _indices.AddRange(t); continue; }
+            List<List<Vertex>> pieces = [[_vertices[t[0]], _vertices[t[1]], _vertices[t[2]]]];
+            foreach (var h in near)
+            {
+                var next = new List<List<Vertex>>();
+                foreach (var piece in pieces)
+                {
+                    var rest = piece;
+                    foreach (var side in new Func<Vector3, float>[] { p => h.Min.Z - p.Z, p => p.Z - h.Max.Z, p => h.Min.Y - p.Y, p => p.Y - h.Max.Y, p => h.Min.X - p.X, p => p.X - h.Max.X })
+                    {
+                        var outside = Part(rest, side);
+                        if (outside.Count > 2) next.Add(outside);
+                        rest = Part(rest, p => -side(p));
+                        if (rest.Count < 3) break;
+                    }
+                }
+                pieces = next;
+            }
+            foreach (var piece in pieces)
+            {
+                int first = _vertices.Count;
+                _vertices.AddRange(piece);
+                for (int i = 1; i + 1 < piece.Count; i++)
+                    if (Vector3.Cross(piece[i].Position - piece[0].Position, piece[i + 1].Position - piece[0].Position).Length() > 1e-6f) _indices.AddRange([first, first + i, first + i + 1]);
+            }
+        }
+
+        // What of a convex face lies on the side where the distance is positive.
+        static List<Vertex> Part(List<Vertex> face, Func<Vector3, float> side)
+        {
+            var kept = new List<Vertex>();
+            for (int i = 0; i < face.Count; i++)
+            {
+                Vertex p = face[i], q = face[(i + 1) % face.Count];
+                float at = side(p.Position), then = side(q.Position);
+                if (at >= 0) kept.Add(p);
+                if (at > 0 && then < 0 || at < 0 && then > 0) kept.Add(Mix(p, q, at / (at - then)));
+            }
+            return kept;
+        }
+
+        static Vertex Mix(Vertex p, Vertex q, float t)
+        {
+            uint color = 0;
+            for (int s = 0; s < 32; s += 8) color |= (uint)Geo.Round(Geo.Lerp(p.Color >> s & 255, q.Color >> s & 255, t)) << s;
+            return new(Vector3.Lerp(p.Position, q.Position, t), Geo.Safe(Vector3.Lerp(p.Normal, q.Normal, t), p.Normal), Vector2.Lerp(p.Uv, q.Uv, t), color);
+        }
+    }
+
     private int Add(Vector3 p, Vector3 n, Vector2 uv, uint color)
     {
         _vertices.Add(new Vertex(Vector3.Transform(p, Transform), Geo.Safe(Vector3.TransformNormal(n, Transform), Vector3.UnitY), Plain ? Atlas.Plain.Uv(0.5f, 0.5f) : uv, color));

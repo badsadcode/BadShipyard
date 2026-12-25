@@ -5,6 +5,9 @@ public class CrewTests
 {
     private static readonly string[] Decked = ["gunboat", "ferry", "cable-ferry", "barge", "fishing-smack", "schooner", "pinisi", "baghlah", "felucca", "dhow", "sambuk", "junk", "sloop", "ketch"];
 
+    /// <summary>The same and the big ship, whose guns are below deck.</summary>
+    public static TheoryData<string, ulong> Crewed { get { var data = Armed; foreach (ulong seed in new ulong[] { 1, 7, 42 }) data.Add("pirate-ship", seed); return data; } }
+
     public static TheoryData<string, ulong> Armed
     {
         get
@@ -20,7 +23,7 @@ public class CrewTests
     private static Dictionary<string, float> Times(Ship ship, IReadOnlyDictionary<string, float> values) =>
         values.ToDictionary(v => v.Key, v => { var c = ship.Structure.Controls.First(c => c.Id == v.Key); return (v.Value - c.Min) / (c.Max - c.Min); });
 
-    [Theory, MemberData(nameof(Armed))]
+    [Theory, MemberData(nameof(Crewed))]
     public void The_crew_reaches_every_place(string preset, ulong seed)
     {
         var ship = Of(preset, seed);
@@ -59,11 +62,11 @@ public class CrewTests
     }
 
     /// <summary>The promise to the animations: the same distances on every ship.</summary>
-    [Theory, MemberData(nameof(Armed))]
+    [Theory, MemberData(nameof(Crewed))]
     public void Places_at_a_gun_fit_the_crew(string preset, ulong seed)
     {
         var ship = Of(preset, seed);
-        foreach (string gun in Guns(ship))
+        foreach (string gun in Guns(ship).Where(g => !ship.Structure[g].Wheeled))
         {
             var load = ship.Structure[gun + "_load"].Use!;
             var pose = new Pose(ship.Structure, Times(ship, load.When!));
@@ -80,12 +83,90 @@ public class CrewTests
             Assert.True(Vector3.Distance(rest[gun + "_fire"].Translation, fire.Stand) < 0.01f);
             var vent = rest[gun + "_vent"].Translation;
             Assert.InRange(Vector2.Distance(new(vent.X, vent.Z), new(fire.Stand.X, fire.Stand.Z)), 0.55f, 0.7f);
+            if (ship.Structure.Parts.FirstOrDefault(p => p.Id == gun + "_run")?.Use is { } run)
+            {
+                Vector3 pivot = ship.Structure[gun].Position, ahead = Vector3.TransformNormal(Vector3.UnitZ, rest[gun]);
+                Assert.True(Vector3.Distance(run.Stand, (pivot - ahead * CannonFeature.Pushing) with { Y = run.Stand.Y }) < 0.01f);
+                Assert.True(Vector3.Dot(run.Facing, ahead) > 0.999f);
+                Assert.Equal(CannonFeature.Recoil, run.When![gun + "_recoil"]);
+            }
             // Nobody at the gun is in the way when it runs back.
             var back = new Pose(ship.Structure, new Dictionary<string, float> { [gun + "_recoil"] = 1 });
             Matrix4x4.Invert(back[gun + "_carriage"], out var home);
             var box = ship.Structure[gun + "_carriage"].Box!.Value;
             foreach (var stand in new[] { fire.Stand, ship.Structure[gun].Use!.Stand })
                 Assert.True(MathF.Abs(Vector3.Transform(stand, home).X) > box.Max.X + ShipDesign.PersonRadius, gun);
+        }
+    }
+
+    /// <summary>Through the port as far as it says it swings, past the side of the ship when run in, and all crews at once.</summary>
+    [Theory, InlineData(1), InlineData(2), InlineData(7), InlineData(42), InlineData(1234)]
+    public void Guns_of_a_big_ship_fit_their_ports(ulong seed)
+    {
+        var ship = Ships.Of("pirate-ship", seed);
+        var (s, form, ports) = (ship.Structure, ship.Design.Form, ship.Design.Tall!.Ports);
+        Assert.True(ports.Count >= 5);
+        Assert.Equal(ports.Count * 2, Guns(ship).Count());
+        Assert.Equal(ports.Count * 2, s.Parts.Count(p => p.Type == "gunport"));
+        foreach (string gun in Guns(ship))
+        {
+            var port = ports.MinBy(p => MathF.Abs(p.Z - s[gun].Position.Z))!;
+            Assert.True(s[gun].Wheeled);
+            const float swing = BroadsideFeature.Swing;
+            foreach (float turn in new[] { -swing, 0, swing })
+            {
+                var pose = new Pose(s, Times(ship, new Dictionary<string, float> { [gun + "_turn"] = turn }));
+                var muzzle = pose[gun + "_muzzle"].Translation;
+if (turn == 0) Assert.True(MathF.Abs(muzzle.X) > form.HalfBreadth(muzzle.Z, muzzle.Y) + 0.2f, $"{gun} hardly shows outside");
+                Vector3 vent = pose[gun + "_vent"].Translation, way = Vector3.Normalize((muzzle - vent) with { Y = 0 });
+                for (float ahead = -1; ahead <= 0; ahead += 0.02f)
+                {
+                    var p = muzzle + way * ahead;
+                    float skin = form.HalfBreadth(p.Z, p.Y);
+                    if (MathF.Abs(p.X) < skin - 0.2f || MathF.Abs(p.X) > skin + 0.1f) continue;
+                    Assert.True(MathF.Abs(p.Z - port.Z) < Port.Half - 0.125f && p.Y > port.Low + 0.13f && p.Y < port.High - 0.13f, $"{gun} at {turn} hits the frame at {p}");
+                }
+            }
+            // The wheels stay off the planking when it turns, and it is loaded from inside.
+            var wheels = s[gun + "_carriage"].Box!.Value;
+            foreach (float turn in new[] { -swing, 0, swing })
+            {
+                var pose = new Pose(s, Times(ship, new Dictionary<string, float> { [gun + "_turn"] = turn }));
+                foreach (float x in new[] { wheels.Min.X, wheels.Max.X })
+                {
+                    var p = Vector3.Transform(new(x, 0.1f, BroadsideFeature.Side - 0.075f), pose[gun]);
+                    Assert.True(MathF.Abs(p.X) < form.Inside(p.Z, p.Y) + 0.01f, $"{gun} at {turn}: wheel in the planking");
+                }
+            }
+            var load = s[gun + "_load"].Use!;
+            var run = new Pose(s, Times(ship, load.When!));
+            var mouth = run[gun + "_muzzle"].Translation;
+            Assert.True(MathF.Abs(mouth.X) < form.Inside(mouth.Z, mouth.Y) - 0.25f, $"{gun}: no room before the muzzle");
+            // The same distances at every gun, as promised to the animations.
+            Vector3 On(string id, Pose pose) { Matrix4x4.Invert(pose[gun], out var home); return Vector3.Transform(pose[id].Translation, home); }
+            void Near(float x, float z, Vector3 at) => Assert.True(MathF.Abs(at.X - x) < 0.01f && MathF.Abs(at.Z - z) < 0.01f && MathF.Abs(at.Y) < 0.12f, $"{gun}: {at}, not {x} {z}");
+            var rest = new Pose(s);
+            Near(-BroadsideFeature.Beside, BroadsideFeature.Vent, On(gun + "_fire", rest));
+            Near(BroadsideFeature.LoadBeside, BroadsideFeature.Muzzle - BroadsideFeature.Recoil + BroadsideFeature.LoadAhead, On(gun + "_load", rest));
+            Assert.True(Vector3.Distance(rest[gun + "_load"].Translation, load.Stand) < 0.01f);
+            if (s.Parts.FirstOrDefault(p => p.Id == gun + "_run") is { } push)
+            {
+                Near(0, BroadsideFeature.Knob - BroadsideFeature.Recoil - BroadsideFeature.Pushing, On(push.Id, run));
+                Assert.True(Vector3.Distance(run[push.Id].Translation, push.Use!.Stand) < 0.01f);
+            }
+        }
+        Assert.True(s.Parts.Count(p => p.Id.EndsWith("_run")) >= ports.Count * 2 - 2);
+        // All guns ready to be loaded, and every loader has room.
+        var all = Guns(ship).SelectMany(g => s[g + "_load"].Use!.When!).ToDictionary(v => v.Key, v => v.Value);
+        var loading = new Pose(s, Times(ship, all));
+        foreach (string gun in Guns(ship)) foreach (string other in Guns(ship))
+        {
+            if (gun == other) continue;
+            Matrix4x4.Invert(loading[other + "_carriage"], out var home);
+            var (min, max) = s[other + "_carriage"].Box!.Value;
+            var p = Vector3.Transform(s[gun + "_load"].Use!.Stand, home);
+            Vector2 near = new(Math.Clamp(p.X, min.X, max.X), Math.Clamp(p.Z, min.Z, max.Z));
+            Assert.True(Vector2.Distance(near, new(p.X, p.Z)) > ShipDesign.PersonRadius, $"the loader of {gun} stands in {other}");
         }
     }
 
@@ -117,10 +198,10 @@ public class CrewTests
         Assert.Contains(Ship.Generate(ShipPreset.Get("pinisi").Recipe with { Anchor = false }).Structure.Controls, c => c.Id == "capstan_turn");
 
     /// <summary>The numbers for climbing meet the ropes that are drawn.</summary>
-    [Theory, InlineData("sloop", 2), InlineData("schooner", 4), InlineData("longship", 2), InlineData("gunboat", 2), InlineData("junk", 0), InlineData("rowboat", 0)]
+    [Theory, InlineData("sloop", 2), InlineData("schooner", 4), InlineData("longship", 2), InlineData("gunboat", 2), InlineData("pirate-ship", 6), InlineData("junk", 0), InlineData("rowboat", 0)]
     public void Steps_in_the_shrouds_are_where_they_are_said_to_be(string preset, int climbs)
     {
-        var ship = Ships.Of(ShipPreset.Get(preset).Recipe with { TriangleBudget = 40000 });
+        var ship = Ships.Of(ShipPreset.Get(preset).Recipe with { TriangleBudget = 80000 });
         var parts = ship.Structure.Parts.Where(p => p.Climb is not null).ToList();
         Assert.Equal(climbs, parts.Count);
         var corners = ship.Lods[0].Meshes["hull"].Vertices.Select(v => v.Position).ToList();
@@ -129,7 +210,7 @@ public class CrewTests
             Assert.NotNull(p.Use);
             Vector3 up = Vector3.Transform(Vector3.UnitY, p.Rotation), look = Vector3.Transform(Vector3.UnitZ, p.Rotation);
             // From outside, leaning in to the mast.
-            Assert.True(look.X * p.Position.X < 0 && up.X * p.Position.X < 0 && up.Y > 0.9f);
+            Assert.True(look.X * p.Position.X < 0 && up.X * p.Position.X < 0 && up.Y > 0.85f);
             for (int i = 0; i < p.Climb!.Steps; i++)
             {
                 var step = p.Position + up * (p.Climb.First + i * p.Climb.Every);

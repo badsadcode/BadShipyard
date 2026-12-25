@@ -13,6 +13,8 @@ public sealed class HullForm
     private readonly ShipRecipe _r;
     /// <summary>The girth where bottom and side of a flat-bottomed hull meet.</summary>
     private const float Bend = 0.5f;
+    /// <summary>How far the raised sides of a big ship lean in with every metre above the rail, as a share of the width.</summary>
+    private float Lean => _r.Layout == Layout.Decks ? 0.05f : 0;
     private readonly float _half, _keelBow, _keelStern, _railBow, _railStern;
 
     public HullForm(ShipRecipe recipe)
@@ -136,7 +138,8 @@ public sealed class HullForm
     {
         float t = StationAt(z, y);
         if (t is < 0 or > 1 || y < KeelY(t)) return 0;
-        return Point(t, GirthAt(t, y)).X;
+        float over = y - RailY(t);
+        return Point(t, GirthAt(t, y)).X * (over > 0 ? 1 - Lean * over : 1);
     }
 
     /// <summary>A point moved into the ship, straight across; in a bowl towards the middle.</summary>

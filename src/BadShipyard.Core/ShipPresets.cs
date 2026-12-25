@@ -4,7 +4,7 @@ namespace BadShipyard.Core;
 /// <param name="Group">Heading in the gallery. Presets of one group stand next to each other in <see cref="All"/>.</param>
 public sealed record ShipPreset(string Id, string Label, string Group, string About, ShipRecipe Recipe)
 {
-    private const string RowingBoats = "Rowing boats", LightBoats = "Canoes and light boats", FlatBoats = "Rafts and flat boats", Norse = "Norse ships", Astern = "Sculled from the stern", UnderSail = "Under sail", OtherSails = "Lug, lateen and junk sails";
+    private const string RowingBoats = "Rowing boats", LightBoats = "Canoes and light boats", FlatBoats = "Rafts and flat boats", Norse = "Norse ships", Astern = "Sculled from the stern", UnderSail = "Under sail", OtherSails = "Lug, lateen and junk sails", Big = "Big ships";
 
     public static readonly ShipPreset[] All =
     [
@@ -249,6 +249,12 @@ public sealed record ShipPreset(string Id, string Label, string Group, string Ab
             Name = "Chinese junk", Layout = Layout.Flat, Length = 18, Beam = 5.4f, Draft = 1.1f, Freeboard = 1.4f, Keel = 0.15f, SheerBow = 1.1f, SheerStern = 1.9f, RockerBow = 1, RockerStern = 0.95f, BowRake = 2.6f, BowCurve = 1.2f, SternRake = 1.3f, Transom = 0.68f, BowWidth = 0.42f, Fullness = 0.7f,
             Bilge = 0.62f, Deadrise = 0.12f, Flare = 0.1f, Strakes = 10, Clinker = false, Bulwark = 0.65f, Thwarts = 0, Rig = Rig.Junk, SecondMast = SecondMast.Foremast, Headsails = 0, OarPairs = 0, Steering = Steering.Tiller, Load = Load.Cargo, Palette = "Oiled oak", SailColor = "#b0603a", TrimColor = "#a8392a",
             SailPattern = SailPattern.Plain, TriangleBudget = 18000,
+        }),
+        new("pirate-ship", "Pirate ship", Big, "Hold, gun deck and main deck, the captain's cabin under the quarterdeck and the crew under the forecastle. Three masts with square sails, and guns behind ports", new ShipRecipe
+        {
+            Name = "Pirate ship", Layout = Layout.Decks, Length = 34, Beam = 9.2f, Draft = 3.3f, Freeboard = 4, Keel = 0.5f, SheerBow = 1.1f, SheerStern = 1.4f, RockerBow = 0.9f, RockerStern = 0.75f, BowRake = 4, BowCurve = 2.4f, SternRake = 1.4f, Transom = 0.68f,
+            Fullness = 1, Bilge = 0.9f, Deadrise = 0.15f, Flare = 0, Strakes = 16, Clinker = false, Headroom = 2.05f, Bulwark = 1.1f, Thwarts = 0, OarPairs = 0, Steering = Steering.Wheel, Capstan = true, Load = Load.Cargo, Palette = "Tarred", SailColor = "#d9ccb0", TrimColor = "#6b4526", AccentColor = "#8e2a22",
+            Rig = Rig.Square, Headsails = 3, SailBelly = 0.6f, SailPattern = SailPattern.Plain, Broadside = 7, Figurehead = Figurehead.Mermaid, Flag = Flag.JollyRoger, TriangleBudget = 80000,
         }),
     ];
 

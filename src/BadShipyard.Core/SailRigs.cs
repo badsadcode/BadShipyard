@@ -11,7 +11,7 @@ public abstract class HeadsailRig(ShipDesign design, Stick stick) : RigFeature(d
     protected float BoomRadius => (0.016f + 0.0042f * R.Length) * (At.Main ? 1 : Geo.Lerp(0.5f, 1, At.Size));
     /// <summary>Jibs belong to the mast nearest to the bow.</summary>
     internal bool HasBowsprit => Count > 0;
-    private int Count => R.SecondMast == SecondMast.Foremast == (At.Id == "fore") && At.Id != "mizzen" ? R.Headsails : 0;
+    private int Count => At.Id == (R.SecondMast == SecondMast.Foremast || D.Tall is not null ? "fore" : "main") ? R.Headsails : 0;
 
     protected static float Scaled(float t) => Geo.Lerp(Furled, 1, t);
     protected static float Along(float p) => MathF.Sin(MathF.PI * MathF.Pow(p, 0.8f));
@@ -20,7 +20,12 @@ public abstract class HeadsailRig(ShipDesign design, Stick stick) : RigFeature(d
     protected (int Panels, int Per, int Rows) Grid(Detail detail) =>
         (detail.Level switch { 0 => 6, 1 => 6, _ => R.SailPattern == SailPattern.Plain ? 2 : 6 }, detail.Level == 0 ? detail.Between(1, 4) : 1, detail.Level switch { 0 => detail.Between(5, 16), 1 => 5, _ => 3 });
 
-    private (Vector3 Root, Vector3 Tip) Bowsprit
+    /// <summary>Share of its stay that a jib fills.</summary>
+    protected virtual float Hoist => 0.84f;
+    /// <summary>How high on the mast a jib is hoisted, counted from the outermost.</summary>
+    protected virtual float JibHead(int i) => i == 0 ? Hounds : Geo.Lerp(Low, Hounds, 1 - 0.17f * i);
+
+    protected virtual (Vector3 Root, Vector3 Tip) Bowsprit
     {
         get
         {
@@ -31,10 +36,10 @@ public abstract class HeadsailRig(ShipDesign design, Stick stick) : RigFeature(d
         }
     }
 
-    private readonly record struct Jib(string Id, string Label, Vector3 Foot, Vector3 Head, Vector3 Tack, Quaternion Turn, float Length, Vector3 Clew);
+    protected readonly record struct Jib(string Id, string Label, Vector3 Foot, Vector3 Head, Vector3 Tack, Quaternion Turn, float Length, Vector3 Clew);
 
     /// <summary>From the outermost to the one over the bow.</summary>
-    private IEnumerable<Jib> Jibs()
+    protected IEnumerable<Jib> Jibs()
     {
         int n = Count;
         if (n == 0) yield break;
@@ -43,7 +48,7 @@ public abstract class HeadsailRig(ShipDesign design, Stick stick) : RigFeature(d
         Vector3 Foot(int i) => i == 0 ? tip - ahead * 0.08f : Vector3.Lerp(tip - ahead * 0.08f, root + ahead * 0.125f * R.Length, i / (n - 1f));
         for (int i = 0; i < n; i++)
         {
-            float high = i == 0 ? Hounds : Geo.Lerp(Low, Hounds, 1 - 0.17f * i);
+            float high = JibHead(i);
             Vector3 top = Mast(high) + new Vector3(0, 0, MastRadius), from = Foot(i), stay = top - from;
             var turn = Geo.Upright(stay);
             var tack = from + stay * 0.05f;
@@ -52,7 +57,7 @@ public abstract class HeadsailRig(ShipDesign design, Stick stick) : RigFeature(d
             if (n > 1) back = Geo.Lerp(MastZ + 0.05f * R.Length, from.Z, i == n - 1 ? 0.12f : 0.42f);
             var clew = new Vector3(0, MathF.Max(tack.Y + 0.25f, D.FloorAt(MastZ + 0.6f) + (R.Length < 9 ? 0.8f : 1.3f)), back);
             var (id, label) = i == 0 ? ("sail_jib", "Jib") : i == n - 1 ? ("sail_staysail", "Staysail") : ("sail_inner_jib", "Inner jib");
-            yield return new(id, label, from, top, tack, turn, stay.Length() * 0.84f * MathF.Min(1, 0.7f + 0.3f * R.SailSize), Vector3.Transform(clew - tack, Quaternion.Inverse(turn)));
+            yield return new(id, label, from, top, tack, turn, stay.Length() * Hoist * MathF.Min(1, 0.7f + 0.3f * R.SailSize), Vector3.Transform(clew - tack, Quaternion.Inverse(turn)));
         }
     }
 
@@ -60,15 +65,18 @@ public abstract class HeadsailRig(ShipDesign design, Stick stick) : RigFeature(d
     {
         var jibs = Jibs().ToList();
         if (jibs.Count == 0) return;
-        float side = D.Cabin is null ? 0 : MastRadius + 0.45f, deck = D.FloorAt(MastZ + 0.55f), floor = D.FloorAt(MastZ);
+        float side = D.Closed ? MastRadius + 0.45f : 0, deck = D.FloorAt(MastZ + 0.55f), floor = D.FloorAt(MastZ);
         var haul = Haul;
         foreach (var jib in jibs)
-            ship.Add(jib.Id, "sail", jib.Label, jib.Tack, jib.Turn * Geo.Turn(Vector3.UnitY, 10), surface: Surface.Cloth, use: jib.Id != "sail_jib" ? null : haul with { Stand = haul.Stand with { X = -side, Z = MastZ + (D.Cabin is null ? 0.55f : 0), Y = D.Cabin is null ? deck : floor } });
+            ship.Add(jib.Id, "sail", jib.Label, jib.Tack, jib.Turn * Geo.Turn(Vector3.UnitY, 10), surface: Surface.Cloth, use: jib.Id != "sail_jib" ? null : haul with { Stand = haul.Stand with { X = -side, Z = MastZ + (D.Closed ? 0 : 0.55f), Y = D.Closed ? floor : deck } });
         string all = jibs.Count > 1 ? "headsails" : "jib";
         ship.Controls.Add(new Control("jib_raise", "sail_jib", $"Raise {all}", "stretch", Vector3.UnitY, 0, 1, 1, "share", 2.5f, false, [.. jibs.Select(j => ShipStructure.Sampled(j.Id, TrackPath.Scale, 1, t => new(Flat(t), Scaled(t), 1, 0)))]));
         ship.Turns("jib_swing", "sail_jib", $"Swing {all}", Vector3.UnitY, -35, 35, 10, 2, [.. jibs.Skip(1).Select(j => ship.Turning(j.Id, Vector3.UnitY, -35, 35, 10))]);
         ship.Controls.Add(Fills("jib_fill", $"Fill {all}", [.. jibs.Select(j => j.Id)]));
     }
+
+    /// <summary>Lower end of the rope that holds the bowsprit down.</summary>
+    protected virtual Vector3 Bobstay => Form.PointAtHeight(1, 0.15f);
 
     protected void BuildBowsprit(MeshBuilder b, Detail detail)
     {
@@ -98,7 +106,7 @@ public abstract class HeadsailRig(ShipDesign design, Stick stick) : RigFeature(d
         if (Count == 0) return;
         var (root, tip) = Bowsprit;
         Rope(b, detail, tip - Vector3.Normalize(tip - root) * 0.08f, Mast(Hounds));
-        Rope(b, detail, tip - Vector3.Normalize(tip - root) * 0.1f, Form.PointAtHeight(1, 0.15f), 1.2f);
+        Rope(b, detail, tip - Vector3.Normalize(tip - root) * 0.1f, Bobstay, 1.2f);
         foreach (var jib in Jibs().Skip(1)) Rope(b, detail, jib.Foot, jib.Head);
     }
 

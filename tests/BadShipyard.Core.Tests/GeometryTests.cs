@@ -61,8 +61,10 @@ public class GeometryTests
         Assert.True(ship.Lods[0].Triangles <= ship.Recipe.TriangleBudget);
         Assert.True(ship.Lods[1].Triangles < ship.Lods[0].Triangles * 0.5f);
         Assert.True(ship.Lods[2].Triangles < ship.Lods[1].Triangles * 0.6f);
-        Assert.True(ship.Lods[0].DrawCalls <= 40);
-        Assert.True(ship.Walk.TriangleCount < 1000);
+        // Every gun behind a port has three moving pieces and a lid.
+        Assert.True(ship.Lods[0].DrawCalls <= (ship.Design.Tall is null ? 40 : 90));
+        // A ship with several decks is four floors, stairs and a hold full of cargo.
+        Assert.True(ship.Walk.TriangleCount < (ship.Design.Tall is null ? 1000 : 2400), $"{ship.Walk.TriangleCount}");
     }
 
     [Theory, MemberData(nameof(Ships.Presets), MemberType = typeof(Ships))]

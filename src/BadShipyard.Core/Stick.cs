@@ -22,6 +22,11 @@ public sealed record Stick(string Id, string Label, float X, float Z, float Size
     {
         var r = d.R;
         if (r.Rig == Rig.None) return [];
+        if (d.Tall is { } tall)
+        {
+            var (mizzen, main, fore) = tall.Masts(d);
+            return [new("main", "mainmast", 0, main, 1, 0, 0, 0), new("fore", "foremast", 0, fore, 0.9f, 0, 0, 0), new("mizzen", "mizzen", 0, mizzen, 0.72f, 0, 0, 0)];
+        }
         float length = r.Length, z = Middle(d), stern = -(length / 2 + 0.03f * length), bow = d.Form.StemZ(d.Form.RailAt(length * 0.45f)), spare = 0.3f + 0.012f * length;
         Stick Main(float at, float aft, float fore) => new("main", "mainmast", 0, at, 1, aft, fore, 0.68f);
         switch (r.SecondMast)

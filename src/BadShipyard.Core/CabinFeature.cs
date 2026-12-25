@@ -3,7 +3,7 @@ using System.Numerics;
 namespace BadShipyard.Core;
 
 /// <summary>Cockpit, stairs, door and hatch, and the cabin with its beds and lockers.</summary>
-public sealed class CabinFeature(ShipDesign design) : Feature(design)
+public sealed class CabinFeature(ShipDesign design) : RoomFeature(design)
 {
     private const float Camber = 0.07f, BenchHeight = 0.29f, BerthHeight = 0.42f, LockerHeight = 0.86f;
 
@@ -377,17 +377,8 @@ public sealed class CabinFeature(ShipDesign design) : Feature(design)
         foreach (var (id, z0, z1, side, height) in BuiltIns()) BuiltIn(b, detail, inside, id, z0, z1, side, C.Sole + height);
 
         var (chestMin, chestMax) = Chest;
-        b.Begin("prop_chest").With(Vector3.Lerp(Colors.Trim, Colors.Accent, 0.25f), Atlas.Timber).Box(chestMin, chestMax, false);
-        // Dark inside, seen when the lid is open.
-        b.With(new Vector3(0.12f, 0.09f, 0.07f), Atlas.Plain).Quad(new(chestMin.X + 0.03f, chestMax.Y + 0.002f, chestMin.Z + 0.03f), new(chestMax.X - 0.03f, chestMax.Y + 0.002f, chestMin.Z + 0.03f),
-            new(chestMax.X - 0.03f, chestMax.Y + 0.002f, chestMax.Z - 0.03f), new(chestMin.X + 0.03f, chestMax.Y + 0.002f, chestMax.Z - 0.03f), Vector3.UnitY);
-        b.End();
-        var lid = parts["chest_lid"];
-        lid.With(Vector3.Lerp(Colors.Trim, Colors.Accent, 0.25f) * 1.05f, Atlas.Timber).Loft([Curve(-0.375f), Curve(0.375f)]);
-        lid.With(Iron, Atlas.Metal).Box(new(-0.04f, -0.05f, -0.425f), new(0.04f, 0.05f, -0.405f));
+        ChestBox(parts, "prop_chest", "chest_lid", chestMin, chestMax);
         Lantern(parts["cabin_lantern"], detail, 0);
-
-        static Vector3[] Curve(float x) => [new(x, 0, 0.005f), new(x, 0.09f, -0.03f), new(x, 0.13f, -0.2f), new(x, 0.09f, -0.38f), new(x, 0, -0.41f)];
     }
 
     private void BuiltIn(MeshBuilder b, Detail detail, Vector3 inside, string id, float z0, float z1, int side, float y)
@@ -434,17 +425,5 @@ public sealed class CabinFeature(ShipDesign design) : Feature(design)
             b.Begin("prop_book").With(Colors.Accent, Atlas.Paint).Box(new(back + 0.05f, y, work - 0.55f), new(back + 0.2f, y + 0.05f, work - 0.34f), false);
         }
         b.End();
-    }
-
-    /// <summary>Hangs from its pivot, or stands on a post of the given height below it.</summary>
-    private void Lantern(MeshBuilder b, Detail detail, float post)
-    {
-        int sides = Math.Max(4, Math.Min(6, detail.Round));
-        const float r = 0.075f;
-        b.With(new Vector3(1, 0.86f, 0.52f), Atlas.Plain).Tube([new(0, -0.27f, 0), new(0, -0.12f, 0)], _ => r * 0.9f, sides, false, false);
-        b.With(Iron, Atlas.Metal).Tube([new(0, -0.31f, 0), new(0, -0.27f, 0)], _ => r * 1.15f, sides);
-        b.Tube([new(0, -0.12f, 0), new(0, -0.04f, 0)], k => k == 0 ? r * 1.35f : r * 0.3f, sides);
-        b.Tube([new(0, -0.04f, 0), new(0, 0, 0)], _ => 0.012f, 3, false, false);
-        if (post > 0) b.Tube([new(0, -post - 0.1f, 0), new(0, -0.31f, 0)], _ => 0.022f, 4, false, false);
     }
 }

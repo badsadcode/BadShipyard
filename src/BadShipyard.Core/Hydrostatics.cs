@@ -72,8 +72,6 @@ public sealed class Hydrostatics
         float metacentre = CentreOfBuoyancy.Y + breadth.Sum(b => 2 * b * b * b / 3 * dz * solid) / Displacement;
         // Planks and people sit around the middle of the hull; ballast or cargo brings a tender ship down to a safe height.
         float gravity = MathF.Min(-0.35f * r.Draft + 0.3f * r.Freeboard, metacentre - 0.45f);
-        CentreOfGravity = new Vector3(0, gravity, centre);
-        Stability = metacentre - gravity;
         float along = 0.25f * r.Length, across = 0.38f * r.Beam;
         Inertia = new Vector3(along * along, along * along * 1.05f, across * across) * Mass;
 
@@ -90,6 +88,10 @@ public sealed class Hydrostatics
                 points.Add(new BuoyancyPoint($"buoyancy_{(side > 0 ? "port" : "starboard")}_{k + 1}", new Vector3(side * ax / a, -depth, z), a, depth + form.RailAt(z)));
         }
         Points = points;
+        // A big ship carries ballast. A game floats her on these few points, which right her less than the whole hull does, so they have the last word.
+        if (design.Tall is not null) gravity = MathF.Min(gravity, points.Sum(p => p.Area * p.Position.X * p.Position.X + p.RestVolume * p.Position.Y) / points.Sum(p => p.RestVolume) - 0.35f);
+        CentreOfGravity = new Vector3(0, gravity, centre);
+        Stability = metacentre - gravity;
 
         CutOutAft = -r.Length / 2; CutOutFore = r.Length / 2;
         float bottom = -r.Draft, top = MathF.Max(form.RailY(0), form.RailY(1));

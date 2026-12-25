@@ -62,13 +62,14 @@ public class PartTests
     [InlineData("sambuk", "steer sail_raise sail_swing mizzen_raise mizzen_swing mizzen_fill")]
     [InlineData("baghlah", "steer sail_raise door mizzen_raise mizzen_swing mizzen_fill")]
     [InlineData("junk", "steer sail_raise sail_swing fore_raise fore_swing fore_fill")]
+    [InlineData("pirate-ship", "steer sail_raise sail_swing sail_fill fore_raise fore_swing fore_fill mizzen_raise mizzen_swing mizzen_fill jib_raise jib_swing gunports_port gunports_starboard cannon_12_turn cannon_12_raise cannon_12_recoil anchor_drop door")]
     public void Ships_have_the_moving_parts_they_need(string preset, string controls) =>
         Assert.Superset(controls.Split(' ').ToHashSet(), Ships.Of(preset).Structure.Controls.Select(c => c.Id).ToHashSet());
 
     [Fact]
     public void Turning_the_helm_to_starboard_turns_the_rudder_blade_to_starboard()
     {
-        foreach (string preset in new[] { "sailing-dinghy", "longship", "sloop", "raft", "gondola", "fishing-boat", "barge", "jolly-boat", "whaleboat", "lifeboat", "karve", "timber-raft", "sampan", "wasen", "fishing-smack", "gunboat", "yawl", "schooner", "lugger", "felucca", "sambuk", "baghlah", "junk" })
+        foreach (string preset in new[] { "sailing-dinghy", "longship", "sloop", "raft", "gondola", "fishing-boat", "barge", "jolly-boat", "whaleboat", "lifeboat", "karve", "timber-raft", "sampan", "wasen", "fishing-smack", "gunboat", "yawl", "schooner", "lugger", "felucca", "sambuk", "baghlah", "junk", "pirate-ship" })
         {
             var s = Ships.Of(preset).Structure;
             var pose = new Pose(s, new Dictionary<string, float> { ["steer"] = 1 });
@@ -108,6 +109,92 @@ public class PartTests
             var other = points.First(p => p.Key is "sail_mizzen" or "sail_fore").Value;
             float closest = points["sail_main"].Min(a => other.Min(b => Vector3.Distance(a, b)));
             Assert.True(closest > 0.1f, $"{what}: sails {closest:F2} m apart");
+        }
+    }
+
+    /// <summary>With yards turned as far as they go: no sail in the water, in a face, or through that of another mast.</summary>
+    [Theory, InlineData(1), InlineData(7), InlineData(42)]
+    public void Sails_of_a_big_ship_keep_clear(ulong seed)
+    {
+        var ship = Ships.Of("pirate-ship", seed);
+        var s = ship.Structure;
+        var d = ship.Design;
+        foreach (float turn in new[] { 0f, 0.5f, 1 })
+        {
+            var pose = new Pose(s, new Dictionary<string, float> { ["sail_swing"] = turn, ["fore_swing"] = turn, ["mizzen_swing"] = turn });
+            var points = s.Parts.Where(p => p.Type == "sail").ToDictionary(p => p.Id, p => ship.Lods[0].Meshes[p.Id].Vertices.Select(v => Vector3.Transform(v.Position, pose[p.Id])).ToList());
+            Assert.Equal(11, points.Count);
+            foreach (var (id, at) in points)
+                foreach (var p in at)
+                {
+                    Assert.True(p.Y > 3, $"{id} at {p}");
+                    if (p.Z > d.Decks[0].Z0 && p.Z < d.Decks[0].Z1 && MathF.Abs(p.X) < d.Form.HalfBreadth(p.Z, d.DeckY(p.Z))) Assert.True(p.Y > d.FloorAt(p.Z) + 1.9f, $"{id} hits heads at {p}");
+                }
+            string Mast(string id) => id.StartsWith("sail_fore") ? "fore" : id.StartsWith("sail_mizzen") ? "mizzen" : id.StartsWith("sail_main") ? "main" : "jib";
+            foreach (var (one, a) in points) foreach (var (two, b) in points)
+                if (string.CompareOrdinal(Mast(one), Mast(two)) < 0) Assert.True(a.Min(p => b.Min(q => Vector3.DistanceSquared(p, q))) > 0.01f, $"{one} touches {two} at {turn}");
+        }
+    }
+
+    [Fact]
+    public void A_big_ship_wears_its_name()
+    {
+        string NameOf(string name, ulong seed) => Ship.Generate(ShipPreset.Get("pirate-ship").Recipe with { Name = name, Seed = seed }).Design.ShipName;
+        Assert.Equal("Żółta Gęś 2", NameOf("Żółta Gęś 2", 1));
+        Assert.Equal("ZOLTA GES 2", NameBoard.Plain("Żółta Gęś 2"));
+        Assert.Equal("", NameBoard.Plain("海"));
+        // A preset's name says what the ship is, so the seed finds one.
+        Assert.NotEqual("Pirate ship", NameOf("Pirate ship", 1));
+        Assert.True(Enumerable.Range(1, 12).Select(i => NameOf("Pirate ship", (ulong)i)).Distinct().Count() > 4);
+        // Any name fits on the board, and stays on the stern.
+        var ship = Ship.Generate(ShipPreset.Get("pirate-ship").Recipe with { Name = "The Unreasonably Long And Winding Name Of A Ship", TriangleBudget = 120000 });
+        Assert.All(ship.Lods[0].Meshes["hull"].Vertices.Where(v => v.Position.Z < ship.Design.Form.SternZ(v.Position.Y) - 0.02f && v.Position.Y > 0.5f && v.Position.Y < ship.Design.DeckY(-ship.Design.R.Length / 2)),
+            v => Assert.True(MathF.Abs(v.Position.X) < ship.Design.Form.HalfBreadth(ship.Design.Form.SternZ(v.Position.Y) + 0.003f, v.Position.Y) + 0.6f));
+    }
+
+    [Theory, InlineData(31), InlineData(34), InlineData(45)]
+    public void The_bow_keeps_clear_of_the_water_and_the_sails(float length)
+    {
+        var ship = Ship.Generate(ShipPreset.Get("pirate-ship").Recipe with { Length = length });
+        Assert.NotNull(ship.Design.Tall);
+        var form = ship.Design.Form;
+        var ahead = ship.Lods[0].Meshes["hull"].Vertices.Select(v => v.Position).Where(p => p.Z > form.StemZ(p.Y) + 0.5f).ToList();
+        Assert.NotEmpty(ahead);
+        Assert.All(ahead, p => Assert.True(p.Y > 1, $"in the water at {p}"));
+        // Only the bowsprit and its rope reach further than the figurehead.
+        foreach (string id in ship.Structure.Parts.Where(p => p.Id.EndsWith("jib")).Select(p => p.Id))
+        {
+            var pose = new Pose(ship.Structure);
+            Assert.True(ship.Lods[0].Meshes[id].Vertices.Min(v => Vector3.Transform(v.Position, pose[id]).Y) > ship.Design.DeckY(length / 2) + 2.4f, id);
+        }
+    }
+
+    [Theory, InlineData("sloop"), InlineData("longship"), InlineData("rowboat")]
+    public void A_mermaid_only_sits_on_a_big_ship(string preset) =>
+        Assert.Contains(Ship.Generate(ShipPreset.Get(preset).Recipe with { Figurehead = Figurehead.Mermaid }).Notes, n => n.Contains("mermaid"));
+
+    [Theory, InlineData(1), InlineData(7), InlineData(42)]
+    public void Boom_passes_over_the_lanterns(ulong seed)
+    {
+        var ship = Ships.Of("pirate-ship", seed);
+        var s = ship.Structure;
+        Vector3[] Points(string id, Pose pose) => [.. ship.Lods[0].Meshes[id].Vertices.Select(v => Vector3.Transform(v.Position, pose[id]))];
+        var rest = new Pose(s);
+        var lanterns = s.Parts.Where(p => p.Id.StartsWith("stern_lantern")).ToDictionary(p => p.Id, p => Points(p.Id, rest));
+        Assert.Equal(3, lanterns.Count);
+        string boom = s.Parts.Single(p => p.Type == "boom" && p.Id.Contains("mizzen")).Id;
+        for (float turn = 0; turn <= 1; turn += 0.05f)
+        {
+            var mesh = Points(boom, new Pose(s, new Dictionary<string, float> { ["mizzen_swing"] = turn }));
+            // Lowest line of the boom, from the mast to its end.
+            Vector3 a = mesh.MaxBy(p => p.Z), b = mesh.Where(p => p.Y < a.Y + 2.2f).MinBy(p => p.Z);
+            foreach (var (id, at) in lanterns) foreach (var p in at)
+            {
+                var line = b - a;
+                float k = Math.Clamp(((p.X - a.X) * line.X + (p.Z - a.Z) * line.Z) / (line.X * line.X + line.Z * line.Z), 0, 1);
+                var near = a + line * k;
+                if (MathF.Abs(near.X - p.X) < 0.2f && MathF.Abs(near.Z - p.Z) < 0.2f) Assert.True(near.Y > p.Y + 0.1f, $"The boom at {turn} is {near.Y - p.Y:F2} over {id}");
+            }
         }
     }
 

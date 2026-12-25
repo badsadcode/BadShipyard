@@ -34,13 +34,15 @@ public abstract class Feature(ShipDesign design)
         if (d.R.Cover is Cover.Bark or Cover.Hide or Cover.Reeds) list.Add(new CoverFeature(d));
         if (d.R.Layout == Layout.Covered) list.Add(new SkinDeckFeature(d));
         if (d.Cabin is not null) list.Add(new CabinFeature(d));
+        if (d.Tall is not null) list.AddRange([new CastleFeature(d), new BelowFeature(d), new QuartersFeature(d), new GunportFeature(d), new BroadsideFeature(d)]);
         list.AddRange(RigFeature.All(d));
         if (d.R.Steering == Steering.SteeringOar) list.Add(new SteeringOarFeature(d));
         else if (d.R.Steering == Steering.Sweep) list.Add(new SweepFeature(d));
         else if (d.R.Steering == Steering.Pole) list.Add(new PoleFeature(d));
         else if (d.R.Steering != Steering.None) list.Add(new RudderFeature(d));
         if (d.Cabin is null && d.R.Layout != Layout.Covered && (d.R.OarPairs > 0 || d.R.Shields)) list.Add(new OarFeature(d));
-        if (!d.Form.HasTransom || d.R.Figurehead != Figurehead.None) list.Add(new StemheadFeature(d));
+        if (d.Tall is not null) list.Add(new BeakheadFeature(d));
+        else if (!d.Form.HasTransom || d.R.Figurehead != Figurehead.None) list.Add(new StemheadFeature(d));
         if (d.R.Capstan) list.Add(new CapstanFeature(d));
         if (d.R.Anchor) list.Add(new AnchorFeature(d));
         list.Add(new MooringFeature(d));

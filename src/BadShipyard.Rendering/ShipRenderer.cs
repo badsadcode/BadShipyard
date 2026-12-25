@@ -131,7 +131,7 @@ public sealed unsafe class ShipRenderer : IDisposable
         var design = ship.Design;
         Vector4 clipA = new(0, 0, 0, 1), clipB = clipA;
         if (v.Section == Section.Lengthwise) clipA = new(-1, 0, 0, 0.004f);
-        if (v.Section == Section.BelowDeck) clipA = new(0, -1, 0, design.Cabin is { } cut ? MathF.Min(design.DeckY(cut.Aft), design.DeckY(cut.Front)) - 0.12f : design.Decks[0].Height(0) + 0.3f);
+        if (v.Section == Section.BelowDeck) clipA = new(0, -1, 0, design.Cabin is { } cut ? MathF.Min(design.DeckY(cut.Aft), design.DeckY(cut.Front)) - 0.12f : design.Tall is { } tall ? Enumerable.Range(0, 9).Min(i => design.DeckY(Geo.Lerp(tall.GunRoom.Z0, tall.GunRoom.Z1, i / 8f))) - 0.12f : design.Decks[0].Height(0) + 0.3f);
 
         Reset();
         var focus = _centre;
@@ -173,12 +173,17 @@ public sealed unsafe class ShipRenderer : IDisposable
         Set(_object, "uMode", v.Mode == ViewMode.Wireframe ? 1 : 0);
         Set(_object, "uPlain", design.R.Look == Look.LowPoly ? 1 : 0);
         Vector3 roomMin = new(1), roomMax = new(-1), lamp = Vector3.Zero;
-        if (design.Cabin is { } c && !design.IsWreck)
+        if (!design.IsWreck && design.Rooms.ToList() is { Count: > 0 } rooms)
         {
-            (roomMin, roomMax) = (new(-9, c.Sole - 0.1f, c.Aft + 0.06f), new(9, c.Roof + 0.08f, c.Fore + 0.1f));
-            if (ship.Structure.Parts.FirstOrDefault(p => p.Id == "cabin_lantern") is { } lantern) lamp = lantern.Position - new Vector3(0.1f, 0.2f, 0);
+            // Only one room is lit by its lamp: the one the viewer is in, or else the first.
+            var eye = Vector3.Transform(v.Eye, Matrix4x4.Invert(ride, out var back) ? back : Matrix4x4.Identity);
+            var room = rooms.LastOrDefault(r => Vector3.Clamp(eye, r.Min, r.Max) == eye, rooms[0]);
+            (roomMin, roomMax) = (room.Min, room.Max);
+            if (ship.Structure.Parts.FirstOrDefault(p => p.Type == "lantern" && Vector3.Clamp(p.Position, roomMin, roomMax) == p.Position) is { } lantern) lamp = lantern.Position - new Vector3(0.1f, 0.2f, 0);
         }
         Set(_object, "uRoomMin", roomMin); Set(_object, "uRoomMax", roomMax); Set(_object, "uLamp", lamp);
+        // A large room has several lamps; one that reaches further stands for them.
+        Set(_object, "uFade", 0.7f * MathF.Min(1, 100 / MathF.Pow(MathF.Max(1, roomMax.Z - roomMin.Z), 2)));
         var stats = Draw(_object, true);
 
         if (v is { Water: true, Mode: ViewMode.Shaded } && design.IsWreck)

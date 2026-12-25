@@ -98,10 +98,11 @@ Because historical accuracy should not limit our game ideas.
 
 - [ ] Survival raft that players extend, piece by piece (needs the raft as tiles)
 - [ ] Goblin boat, ghost ship: from today's parts, with odd shapes, wear and colours
-- [ ] Pirate ship, elven ship, orcish warship: with group 8
+- [x] Pirate ship: three decks, captain's cabin, crew's quarters and hold, three masts with square sails, gun ports with rows of guns on wheels, a carved stern with a gallery at each corner and the name of the ship, a mermaid under the bowsprit
+- [ ] Elven ship, orcish warship: with group 8
 - [ ] Dwarven steamer, steampunk vessel: with group 6
 - [ ] Floating village and floating fortress: connected platforms, with group 4
 
 ## Order
 
-Groups 1, 2 and 5 are done. Next are 6 and 4, which are independent of each other. Group 8 is the large step, and 7, 9 and most of 10 follow from it.
+Groups 1, 2 and 5 are done. The pirate ship brought the parts for group 8: several decks, three masts and gun ports. Groups 6 and 4 are independent of it and of each other.

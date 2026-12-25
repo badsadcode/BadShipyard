@@ -16,7 +16,7 @@ Metres, right-handed, +Y up, bow towards +Z, port is +X. Y = 0 is the waterline 
 
 Every part is a node below the ship's root, with its pivot where it really turns. Its `extras.ship` has `id`, `type` and `label`. A node `use_<id>` stands where a person stands to use the part, facing it along +Z, with `verb` in its extras.
 
-Types: hull, boarding, bed, table, galley, door, hatch, container, lantern, flag, boom, yard, gaff, sprit, sail, rudder, helm, tiller, oar, seat, anchor, rope, capstan, mooring, ramp, awning, pole, cable, cable-end, pulley, shrouds, station, cannon, carriage, gun, muzzle, vent.
+Types: hull, boarding, bed, table, galley, door, hatch, container, lantern, flag, boom, yard, gaff, sprit, sail, lookout, rudder, helm, tiller, oar, seat, anchor, rope, capstan, mooring, ramp, awning, pole, cable, cable-end, pulley, shrouds, station, cannon, gunport, carriage, gun, muzzle, vent.
 
 Paddles and sweeps have the type `oar` too. A sweep hangs below the `rudder` part, which is then the swivel it turns on.
 
@@ -30,7 +30,7 @@ A `station` is a place without geometry that belongs to a moving part. Its own n
 
 **Capstan.** `capstan` replaces the windlass on ships that have one, and `anchor_drop` turns it. A windlass has the type `capstan` too, so tell them apart by `id`. The six stations `capstan_bar_1` to `capstan_bar_6` are 1.05 m from its middle, with the bars 1.02 m above the deck. Put a sailor below each station and they walk round with it: anticlockwise seen from above to heave in, which is `anchor_drop` going down to 0. One round brings in 1.07 m of rope. The clip is faster than people walk; a crew that takes 16 s for a round moves the control by 0.065 m a second. The deck may rise or fall by up to 0.18 m from the middle of the circle to its edge.
 
-**Cannons.** `cannon_1` and so on turn on a pivot and fire over the rail.
+**Cannons.** `cannon_1` and so on turn on a pivot and fire over the rail. Guns below deck are described further down.
 
 - `cannon_1_turn` in degrees, positive to starboard from where the gun points at rest, which may be ahead, astern or to a side. Its range leaves out masts, the helmsman and rails that are too high. It does not know of ropes, sails or rowers.
 - `cannon_1_raise` from -5 to 15 degrees. `cannon_1_recoil` from 0, run out, to 0.42 m, run in.
@@ -38,6 +38,21 @@ A `station` is a place without geometry that belongs to a moving part. Its own n
 - Barrel: 1.0 m above the deck, 1.35 m long and 0.09 m more with the knob.
 - Places: `use_cannon_1` to aim, on the port side of the gun, and `use_cannon_1_fire` on its starboard side. Both are beside the breech, 0.62 m from the barrel and clear of the recoil.
 - `use_cannon_1_load` is 1.5 m in front of the muzzle, looking at it. That place only exists on deck when the gun is run in and often turned inboard. `when` in its extras, and in `use` in the JSON, has the values to set first: `{ "cannon_1_turn": 150, "cannon_1_raise": 0, "cannon_1_recoil": 0.42 }`.
+- `use_cannon_1_run` is 1.2 m behind the pivot, looking the way the gun points at rest, for pushing it out after a shot. `when` says run in and not turned. The place is missing where something stands in it, on some small ships.
+
+**Guns behind ports.** On ships with several decks the cannons on the gun deck stand on small wheels, port and starboard by turns, counted from aft. They have `"wheels": true` in their extras and in the JSON. Names of parts, places and controls are the same as above, but the crew works differently at them, and all distances are others. They are the same at every such gun, measured from `cannon_1`, which lies on deck below the pins of the barrel; +Z is out of the port, +X to port of the gun.
+
+- Barrel 0.612 m above the deck, muzzle 1.218 m ahead, end of the knob 1.03 m behind. The muzzle shows 0.25 to 0.45 m outside the ship. The opening is 0.78 m wide and 0.70 m high, its lower edge 0.28 m above the deck.
+- `cannon_1_turn` only goes 8 degrees to each side, which is what the port allows. `cannon_1_raise` goes from -5 to 15 degrees. `cannon_1_recoil` rolls the whole gun back by up to 1.0 m.
+- `use_cannon_1` to aim is at x 0.68, z -0.816, and `use_cannon_1_fire` at x -0.68, z -0.816, both level with the vent. The gun rolls back between the two.
+- `use_cannon_1_load` is at x 0.50, z 0.168: beside the barrel, 5 cm behind the muzzle, looking across it. `when` says run in and straight. The gun is not turned for loading. The muzzle is then about 0.35 m from the ship's side.
+- `use_cannon_1_run`, for pushing it out, is 0.37 m behind the knob of a gun that is run in, at z -2.40. It belongs to the carriage and rolls along with it. On a few ships something stands there and the place is missing at one or two guns.
+- `gunports_port` and `gunports_starboard` open and shut the lids of one side, from 0 to 100 degrees. They are open at rest. A gun that is run out sticks through its port, so run in before closing.
+- Cannons from NoorArmory fit here, tried in Godot. Its "Ship's cannon" (`cannon`, style `naval`) has the same measurements: put it into `cannon_1_carriage` without any offset, take the meshes off `cannon_1_carriage` and `cannon_1_barrel`, and turn its `elevate` along with `cannon_1_raise` (0 there is level). Muzzle and vent then stay within a millimetre of `cannon_1_muzzle` and `cannon_1_vent`. Its pirate cannon goes in the same way, but its muzzle is 0.23 m further back. Ropes that come with a gun (`attachment_ropes`) are fixed to the ship: move them from the gun to `cannon_1`, or they roll back with it.
+
+**The ship's name.** Ships with several decks have a board with their name on the stern, and `shipName` in the JSON says what it is. It is the name of the recipe. If that is the name of a preset, like "Pirate ship", the seed picks a name. The board has capitals, digits and `- ' . &`; accents are left off, and other letters become spaces. The two ports beside the rudder are only for show.
+
+**Three masts.** The names are those of ships with two masts: the main mast has `sail_raise`, `sail_swing` and `sail_fill`, the others `fore_...` and `mizzen_...`. One control moves all sails or yards of a mast. The sails are nodes of their own: `sail_main`, `sail_main_topsail`, `sail_main_topgallant`, and the same with `fore`; the mizzen has `sail_mizzen` and `sail_mizzen_topsail`. `lookout`, `lookout_fore` and `lookout_mizzen` are places to stand on the platforms above the shrouds. The steps end below them, so a game has to bring the climber over the edge. The platforms have collision.
 
 **Shrouds.** `shrouds_port`, `shrouds_starboard`, and the same with `fore` or `mizzen` for a second mast, are the ropes with steps. The node is on the rail at the middle rope, with +Y up along it and +Z looking inboard: a climber is outside and moves along +Y. `climb` in the extras and the JSON says where the steps are:
 
@@ -75,7 +90,7 @@ Chests, barrels, bedding and the like can be swapped for better models. The form
 | `bedding` | surface | On the bunks. The pillow is at the back |
 | `chart`, `book` | surface | On the chart table |
 | `stove` | surface | On the galley, with its pot |
-| `lantern` | ceiling, floor | In the cabin, and on a post at the stern |
+| `lantern` | ceiling, floor | In the cabin, and on posts at the stern: `stern_lantern`, on big ships also `stern_lantern_port` and `stern_lantern_starboard` |
 | `crate`, `barrel`, `sacks` | floor, surface | Cargo. Crates may be stacked |
 | `fish_crate`, `net_pile`, `lobster_pot`, `rope_coil` | floor, surface | Fishing gear. Fish crates may be stacked. `fish_crate` and `lobster_pot` are single ones |
 | `shield` | wall | Along the rail of longships |
@@ -129,6 +144,7 @@ With `wreck` set to `stranded`, `broken` or `skeleton` in the JSON, the model is
 ## The rest
 
 - `levels`: model, triangles and `until`, the distance in metres up to which it is meant. Past the last one the ship is too small to matter.
+- `stairs`: only on ships with several decks. `x` and `width` across the ship, `top` and `foot` are where they begin and end along Z, `high` and `low` the heights there. The way down to the gun deck and the one to the hold come first.
 - `decks`: floors one can stand on. `collision.person` is the size the ship was checked for: 1.8 m tall, radius 0.25 m, steps up to 0.35 m.
 - `recipe`: the full recipe. The same recipe gives the same files.
 

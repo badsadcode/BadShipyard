@@ -105,6 +105,7 @@ Seed 1, from `badshipyard stats`. The budget is a setting, and the closest level
 | Sambuk | 17000 | 6969 / 1345 / 498 | 10 | 234 |
 | Baghlah | 20000 | 9405 / 2119 / 683 | 16 | 718 |
 | Chinese junk | 18000 | 11294 / 2270 / 852 | 12 | 544 |
+| Pirate ship | 80000 | 60909 / 7888 / 2067 | 78 | 2292 |
 
 Wrecks stay within the same budgets and need one or two draw calls.
 

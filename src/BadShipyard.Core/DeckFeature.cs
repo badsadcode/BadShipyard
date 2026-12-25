@@ -27,7 +27,7 @@ public sealed class DeckFeature(ShipDesign design) : Feature(design)
     private IEnumerable<(float Z, float Y0, float Y1, float Facing)> Steps()
     {
         var main = D.Decks[0];
-        if (D.Cabin is not null) yield break;
+        if (D.Closed) yield break;
         foreach (var other in D.Decks.Skip(1)) yield return (other.Id == "foredeck" ? main.Z1 : main.Z0, main.Height(0), other.Height(0), other.Id == "foredeck" ? -1 : 1);
     }
 
@@ -36,7 +36,7 @@ public sealed class DeckFeature(ShipDesign design) : Feature(design)
 
     public override void Describe(ShipStructure ship, Solids solids)
     {
-        foreach (var deck in D.Decks) solids.Cells(deck.Cells(deck.Id == "deck" ? 14 : Form.Corner > 0 && R.Layout == Layout.Open ? 20 : 8), deck.Holes, (z, x) => new(x, deck.Height(z), z), Vector3.UnitY);
+        foreach (var deck in D.Decks) solids.Cells(deck.Cells(deck.Id == "deck" ? 14 : deck.Id == "gundeck" ? 12 : Form.Corner > 0 && R.Layout == Layout.Open ? 20 : 8), deck.Holes, (z, x) => new(x, deck.Height(z), z), Vector3.UnitY);
         foreach (var (z, y0, y1, facing) in Steps()) solids.Cells(StepCells(z, y0, y1), [], (y, x) => new(x, y, z), new(0, 0, facing));
         var benches = Thwarts(D);
         for (int i = 0; i < benches.Count; i++)
@@ -74,9 +74,9 @@ public sealed class DeckFeature(ShipDesign design) : Feature(design)
         if (R.Hull != HullKind.Raft) foreach (var deck in D.Decks)
         {
             // Rooms below are only worth having close up; from further away dark panes hide them.
-            if (deck.Id is "sole" && !detail.Rooms) continue;
+            if (deck.Below && !detail.Rooms) continue;
             int count = detail.Level switch { 0 => detail.Between(6, 16), 1 => 6, _ => 4 };
-            b.With(deck.Id == "sole" ? Colors.Deck * 0.86f : Colors.Deck, Atlas.Boards);
+            b.With(deck.Below ? Colors.Deck * 0.86f : Colors.Deck, Atlas.Boards);
             // The coarse skin of a shallow round hull cuts its corners, so the floor stays clear of them.
             float narrow = detail.Level > 1 && R.Draft < 0.3f && !R.Clinker && Form.Corner == 0 ? 0.85f : 1;
             // The skin runs straight from station to station and from plank to plank, so on a wide curve the floor of a level deck would stick out between them.

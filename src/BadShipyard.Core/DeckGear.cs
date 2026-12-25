@@ -123,7 +123,7 @@ public sealed class LoadFeature(ShipDesign design) : Feature(design)
     public override void Describe(ShipStructure ship, Solids solids)
     {
         var rng = Rng.For(R.Seed, "load");
-        var deck = D.Decks[0];
+        var deck = D.Tall is null ? D.Decks[0] : D.Decks.First(d => d.Id == "hold");
         var masts = Stick.All(D);
         var stands = ship.Parts.Where(p => p.Use is not null).Select(p => p.Use!.Stand).ToList();
         var benches = DeckFeature.Thwarts(D);
@@ -145,6 +145,8 @@ public sealed class LoadFeature(ShipDesign design) : Feature(design)
                 float wall = MathF.Min(MathF.Min(Room(middle - along), Room(middle + along)), MathF.Min(deck.Half(middle - along), deck.Half(middle + along)) - 0.04f - row * 0.78f);
                 float Room(float at) => MathF.Min(Form.Inside(at, floor + 0.02f), Form.Inside(at, floor + high)) - 0.05f - row * 0.78f;
                 if (skip || middle + along > deck.Z1 - 0.2f || wall - x * 2 < Aisle) continue;
+                // Whoever comes down the stairs has to get past them into the hold: clear at the foot, and all along their port side.
+                if (D.Tall is { } tall && middle - along < tall.ToHold.Top + 0.6f && (side > 0 || middle - along < tall.ToHold.Foot + 0.3f) && wall - x * 2 < tall.ToHold.Half + 0.65f) continue;
                 float across = side * (wall - x);
                 bool Near(float other, float room) => MathF.Abs(other - middle) < along + room;
                 if (benches.Any(b => Near(b.Z, 0.18f)) || masts.Any(m => Near(m.Z, 0.45f))) continue;
@@ -183,6 +185,7 @@ public sealed class LoadFeature(ShipDesign design) : Feature(design)
 
     public override void Build(PartMeshes parts, Detail detail)
     {
+        if (D.Tall is not null && !detail.Rooms) return;
         var b = parts.Hull;
         foreach (var item in _items)
         {
@@ -193,7 +196,7 @@ public sealed class LoadFeature(ShipDesign design) : Feature(design)
         }
         b.End();
         b.Transform = Matrix4x4.Identity;
-        if (R.Load == Load.Fishing && R.Hull != HullKind.Raft) Draped(b, detail);
+        if (R.Load == Load.Fishing && R.Hull != HullKind.Raft && D.Tall is null) Draped(b, detail);
     }
 
     /// <summary>A net hung over the port rail to dry, with floats along its upper edge.</summary>

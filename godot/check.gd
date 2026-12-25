@@ -179,13 +179,15 @@ func _controls(boat: Boat) -> void:
 			var axis := Vector3.ZERO
 			var first := 0.0
 			var steady := true
-			for i in 201:
-				boat.control(c.id, lerpf(c.min, c.max, i / 200.0))
+			# Steps smaller than a degree are lost in the rounding of a quaternion.
+			var steps := mini(200, int(c.max - c.min))
+			for i in steps + 1:
+				boat.control(c.id, lerpf(c.min, c.max, float(i) / steps))
 				if i > 0:
 					var by := (last.inverse() * part.quaternion).normalized()
 					if by.w < 0: by = -by
 					if i == 1: axis = by.get_axis(); first = by.get_angle()
-					elif absf(by.get_angle() - first) > 0.02 or by.get_axis().dot(axis) < 0.99: steady = false
+					elif absf(by.get_angle() - first) > 0.004 + first * 0.1 or by.get_axis().dot(axis) < 0.99: steady = false
 				last = part.quaternion
 			_expect(steady and first > 0.001, turning[1] + " does not turn steadily")
 			boat.control(c.id, c.rest)
@@ -215,6 +217,7 @@ func _aboard(boat: Boat, id: String) -> void:
 	var cabin: Dictionary
 	for k: Dictionary in boat.data.decks:
 		if k.id == "sole": cabin = k
+	var tall := cabin.is_empty()
 	var eyes := Vector3(0, 1.62, 0)
 	var helm := boat.use_place("helm").global_position
 	await _shot(helm + eyes + Vector3(0, 0, -0.1), helm + Vector3(0, 1.2, 4), id + "_helm", 70)
@@ -231,6 +234,10 @@ func _aboard(boat: Boat, id: String) -> void:
 	person.collision_mask = Boat.WALK_LAYER
 	person.floor_snap_length = 0.4
 	add_child(person)
+	if tall:
+		await _below(boat, person, id)
+		person.free()
+		return
 	person.global_position = boat.use_place("cabin_door").global_position + Vector3(0, 0.05, 0)
 	boat.control("door", 95)
 	boat.control("hatch", 99)
@@ -244,6 +251,33 @@ func _aboard(boat: Boat, id: String) -> void:
 	print("  walks up again: %s, feet at %.2f" % [reached, person.global_position.y])
 	_expect(reached and person.global_position.y > cabin.height + 0.5, "nobody gets out of the cabin")
 	person.free()
+
+## A big ship: from the rail through the captain's door, then down both stairs into the hold and back up on deck.
+func _below(boat: Boat, person: CharacterBody3D, id: String) -> void:
+	boat.control("door", 95)
+	var hold: Dictionary
+	for k: Dictionary in boat.data.decks:
+		if k.id == "hold": hold = k
+	var gun: Dictionary = boat.data.stairs[0]
+	var deep: Dictionary = boat.data.stairs[1]
+	var side := 1.6
+	var past := 0.8
+	person.global_position = boat.use_place("cabin_door").global_position + Vector3(0, 0.05, 0)
+	await get_tree().physics_frame
+	var start := person.global_position
+	_expect(await _walk(person, start + Vector3(0, 0, -1.8)), "nobody gets into the captain's cabin")
+	_expect(await _walk(person, start), "nobody gets out of the captain's cabin")
+	var way: Array[Vector3] = [Vector3(side, 0, start.z), Vector3(side, 0, gun.top - 0.7), Vector3(0, 0, gun.top - 0.7), Vector3(0, 0, gun.foot + 0.6),
+		Vector3(side, 0, gun.foot + 0.6), Vector3(side, 0, deep.top + 0.5), Vector3(0, 0, deep.top + 0.5), Vector3(0, 0, deep.foot - 0.5), Vector3(past, 0, deep.foot - 0.5), Vector3(past, 0, deep.top + 0.4), Vector3(0, 0, deep.top + 0.9)]
+	var ok := true
+	for at in way: ok = ok and await _walk(person, at)
+	print("  walks down to the hold: %s, feet at %.2f, hold at %.2f" % [ok, person.global_position.y, hold.height])
+	_expect(ok and absf(person.global_position.y - hold.height) < 0.06, "nobody gets into the hold")
+	await _shot(person.global_position + Vector3(0, 1.62, 0), Vector3(0, hold.height + 0.9, hold.fore), id + "_hold", 75)
+	way.reverse()
+	for at in way: ok = ok and await _walk(person, at)
+	print("  walks up on deck again: %s, feet at %.2f" % [ok, person.global_position.y])
+	_expect(ok and absf(person.global_position.y - start.y) < 0.3, "nobody gets out of the hold")
 
 func _walk(person: CharacterBody3D, goal: Vector3) -> bool:
 	for i in 600:

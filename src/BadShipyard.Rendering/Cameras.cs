@@ -8,7 +8,9 @@ public static class Cameras
 {
     public static readonly string[] Outside = ["quarter", "side", "bow", "stern", "top"];
     /// <summary>Standing on board, at eye height.</summary>
-    public static readonly string[] OnBoard = ["deck", "helm", "cabin", "stairs"];
+    public static readonly string[] OnBoard = ["deck", "helm", "cabin", "stairs", "forecastle", "gundeck", "hold"];
+    /// <summary>The views that show something of their own on this ship.</summary>
+    public static IEnumerable<string> For(ShipDesign d) => d.IsWreck ? Outside : [.. Outside, .. d.Tall is not null ? OnBoard.Where(v => v != "stairs") : OnBoard.Take(d.Cabin is null ? 2 : 4)];
 
     public static (Vector3 Centre, float Radius) Frame(Ship ship)
     {
@@ -38,6 +40,7 @@ public static class Cameras
             case "bow": return (centre + Out(0.35f, 0.18f, 1), centre);
             case "stern": return (centre + Out(-0.62f, 0.34f, -0.9f), centre);
             case "top": return (centre + Out(0, 1, -0.02f), centre);
+            case "deck" or "helm" or "cabin" or "stairs" or "forecastle" or "gundeck" or "hold" when ship.Design.Tall is { } t: return Aboard(t);
             case "deck":
                 float at = c is null ? decks[0].Z0 + 0.5f : c.Front + 1.6f, floor = c is null ? decks[0].Height(0) : ship.Design.DeckY(at);
                 return c is null ? (new(0.05f, floor + eyes, at), new(0, floor + 1.0f, decks[0].Z1)) : (new(-1.0f, floor + eyes, at), new(0.2f, floor + 0.7f, c.Aft));
@@ -45,8 +48,23 @@ public static class Cameras
             case "helm": return (new(0.3f, decks[0].Height(0) + eyes, decks[0].Z1 - 0.5f), new(0, decks[0].Height(0) + 0.9f, decks[0].Z0));
             case "cabin" when c is not null: return (new(0.1f, c.Sole + eyes, c.StairEnd + 0.15f), new(0, c.Sole + 1.0f, c.Fore));
             case "stairs" when c is not null: return (new(-0.15f, c.Sole + eyes, c.Front - 0.35f), new(0.05f, c.Sole + 1.1f, c.Aft));
-            case "cabin" or "stairs": goto case "deck";
+            case "cabin" or "stairs" or "forecastle" or "gundeck" or "hold": goto case "deck";
             default: throw new ArgumentException($"There is no view '{name}'. Available: {string.Join(", ", Outside.Concat(OnBoard))}.");
+        }
+
+        (Vector3, Vector3) Aboard(TallPlan t)
+        {
+            var d = ship.Design;
+            Vector3 At(float x, float y, float z) => new(x, d.DeckY(z) + y, z);
+            return name switch
+            {
+                "deck" => (At(1.3f, eyes, t.Fore - 1.2f), At(0, 1.3f, t.Aft)),
+                "helm" => (At(0.75f, t.Rise + eyes + 0.1f, t.Aft - 3.2f), At(0, t.Rise + 0.6f, t.Fore)),
+                "cabin" => (At(-1.1f, eyes, t.Aft - 0.6f), At(0.35f, 1, t.Aft - 6)),
+                "forecastle" => (At(1.1f, eyes, t.Fore + 0.3f), At(-0.4f, 0.7f, t.Fore + 6)),
+                "gundeck" => (At(1.7f, eyes - t.Rise, t.Hatch.MaxZ + 7.5f), At(-0.6f, 0.9f - t.Rise, t.Hatch.MinZ - 4)),
+                _ => (new(0.2f, t.HoldY + eyes, t.Hold.Z1 - 0.6f), new(-0.2f, t.HoldY + 0.9f, t.Hold.Z0)),
+            };
         }
     }
 }

@@ -99,7 +99,7 @@ public sealed class WearFeature(ShipDesign design) : Feature(design)
         // A skin is patched with skin, and a patch is not as long as a board.
         bool soft = R.Cover != Cover.Planks;
         if (soft) (length, width, color) = (length * 0.5f, width * 1.7f, Colors.Hull * (0.55f + 0.6f * MathF.Abs(tilt) / 0.07f));
-        float z = Form.Point(t, 0.8f).Z, rail = Form.RailAt(z), top = D.Cabin is null ? rail - 0.09f - width : D.DeckY(z) - 0.14f - width, low = 0.04f + width / 2;
+        float z = Form.Point(t, 0.8f).Z, rail = Form.RailAt(z), top = !D.Closed ? rail - 0.09f - width : D.DeckY(z) - 0.14f - width, low = 0.04f + width / 2;
         if (top <= low) return;
         float y = Geo.Lerp(low, top, high);
         // Lapped planks stand out by up to three centimetres, and the board lies over them.
@@ -133,7 +133,7 @@ public sealed class WearFeature(ShipDesign design) : Feature(design)
         float length = BoardLength(rng), width = BoardWidth(rng) * 1.15f, z = rng.Range(deck.Z0 + 0.2f, deck.Z1 - 0.2f), across = rng.Signed(), turn = rng.Signed() * 0.12f;
         // The deck is grey itself, so its repairs are fresh pale wood or old tarred boards.
         var color = rng.Chance(0.6f) ? Geo.Color("#d9b98a") : Stain.Driftwood * 0.45f;
-        if (deck.Id == "sole" && !detail.Rooms) return true;
+        if (deck.Below && !detail.Rooms) return true;
         Vector3 ahead = new(MathF.Sin(turn), 0, MathF.Cos(turn)), wide = new(ahead.Z, 0, -ahead.X);
         float z0 = z - length / 2, z1 = z + length / 2;
         if (z0 < deck.Z0 + 0.05f || z1 > deck.Z1 - 0.05f) return false;

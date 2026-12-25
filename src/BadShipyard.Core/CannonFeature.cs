@@ -5,6 +5,7 @@ namespace BadShipyard.Core;
 /// <summary>
 /// Guns on slides that turn on a pivot in the middle of the deck and fire over the rail, so the hull needs no ports.
 /// Each looks for a place with a wide view, room for the crew, and room to load. Comes after everything that is fixed to the deck.
+/// Guns behind ports are something else: <see cref="BroadsideFeature"/>.
 /// </summary>
 public sealed class CannonFeature(ShipDesign design) : Feature(design)
 {
@@ -14,11 +15,13 @@ public sealed class CannonFeature(ShipDesign design) : Feature(design)
     public const float Loading = 1.5f;
     private const float Muzzle = 0.8f, RunOut = 0.28f, SlideAft = -0.86f, SlideFore = 0.64f, SlideHalf = 0.24f, SlideTop = 0.28f, Beside = 0.62f, Vent = -0.41f;
     private const int Step = 5;
+    /// <summary>Behind the pivot, for whoever pushes the gun out again.</summary>
+    public const float Pushing = 1.2f;
 
     /// <param name="Heading">Where it points at rest, in degrees from the bow towards port.</param>
     /// <param name="Min">How far it turns from there, positive to starboard.</param>
     /// <param name="Load">The turn at which it is loaded.</param>
-    private readonly record struct Gun(Vector3 At, float Heading, float Min, float Max, float Load, Vector3 Loader, Vector3 Aimer, Vector3 Firer);
+    private readonly record struct Gun(Vector3 At, float Heading, float Min, float Max, float Load, Vector3 Loader, Vector3 Aimer, Vector3 Firer, Vector3? Runner);
     private readonly List<Gun> _guns = [];
 
     private static Vector3 Way(float degrees) => new(MathF.Sin(Geo.Radians(degrees)), 0, MathF.Cos(Geo.Radians(degrees)));
@@ -75,7 +78,7 @@ public sealed class CannonFeature(ShipDesign design) : Feature(design)
             if (Stand(at + port * Beside + aft) is not { } aimer || Stand(at - port * Beside + aft) is not { } firer) return default;
             foreach (float turn in Enumerable.Range(0, 37).SelectMany(i => new[] { i * 5f, i * -5f }).Where(t => t >= min && t <= max))
                 if (Stand(at + Way(heading - turn) * (RunOut + Muzzle - Recoil + Loading)) is { } loader)
-                    return (new Gun(at, heading, min, max, turn, loader, aimer, firer), MathF.Min(wide, 240) + 300 * z / R.Length);
+                    return (new Gun(at, heading, min, max, turn, loader, aimer, firer, Stand(at - Way(heading) * Pushing)), MathF.Min(wide, 240) + 300 * z / R.Length);
             return default;
         }
 
@@ -138,7 +141,7 @@ public sealed class CannonFeature(ShipDesign design) : Feature(design)
         // Only what is solid at every angle; the rest turns.
         solids.Box(gun.At - new Vector3(0.24f, 0.02f, 0.24f), gun.At + new Vector3(0.24f, 0.8f, 0.24f));
         solids.Reserve(gun.At - new Vector3(0.95f, 0, 0.95f), gun.At + new Vector3(0.95f, 1.8f, 0.95f));
-        foreach (var p in new[] { gun.Aimer, gun.Firer, gun.Loader }) solids.Reserve(p - new Vector3(0.28f, 0, 0.28f), p + new Vector3(0.28f, 1.8f, 0.28f));
+        foreach (var p in new[] { gun.Aimer, gun.Firer, gun.Loader, gun.Runner ?? gun.Aimer }) solids.Reserve(p - new Vector3(0.28f, 0, 0.28f), p + new Vector3(0.28f, 1.8f, 0.28f));
 
         var home = Geo.Turn(Vector3.UnitY, gun.Heading);
         Vector3 ahead = Way(gun.Heading), up = Vector3.UnitY;
@@ -151,6 +154,9 @@ public sealed class CannonFeature(ShipDesign design) : Feature(design)
         Station("fire", "Fire", gun.Firer, gun.At - ahead * (-Vent - RunOut) + up * (Axis + 0.13f), 0, null);
         var loading = Way(gun.Heading - gun.Load);
         Station("load", "Load", gun.Loader, gun.At + loading * (RunOut + Muzzle - Recoil) + up * Axis, gun.Load, new Dictionary<string, float> { [id + "_turn"] = gun.Load, [id + "_raise"] = 0, [id + "_recoil"] = Recoil });
+
+        // Where the gun is after a shot; from there it is pushed out.
+        if (gun.Runner is { } runner) Station("run", "Run out", runner, gun.At + up * 0.7f, 0, new Dictionary<string, float> { [id + "_turn"] = 0, [id + "_recoil"] = Recoil });
 
         ship.Turns(id + "_turn", id, "Turn " + name.ToLowerInvariant(), -up, gun.Min, gun.Max, 0, MathF.Max(2, (gun.Max - gun.Min) / 45));
         ship.Turns(id + "_raise", id + "_barrel", "Raise " + name.ToLowerInvariant(), -Vector3.UnitX, -5, 15, 0, 2);

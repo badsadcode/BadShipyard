@@ -12,7 +12,7 @@ public abstract class RigFeature(ShipDesign design, Stick stick) : Feature(desig
     /// <summary>The main mast, or null without a rig.</summary>
     public static RigFeature? Of(ShipDesign d) => All(d).FirstOrDefault();
     /// <summary>One for every mast, the main mast first.</summary>
-    public static IReadOnlyList<RigFeature> All(ShipDesign d) => [.. Stick.All(d).Select(s => (RigFeature)(d.R.Rig switch
+    public static IReadOnlyList<RigFeature> All(ShipDesign d) => [.. Stick.All(d).Select(s => (RigFeature)(d.Tall is not null ? new ShipRig(d, s) : d.R.Rig switch
     {
         Rig.Square => new SquareRig(d, s), Rig.Lateen or Rig.Settee => new LateenRig(d, s), Rig.Lug or Rig.Junk => new LugRig(d, s), Rig.Sprit => new SpritRig(d, s), _ => new GaffRig(d, s),
     }))];
@@ -20,7 +20,7 @@ public abstract class RigFeature(ShipDesign design, Stick stick) : Feature(desig
     protected float MastZ => At.Z;
     protected abstract float MastTop { get; }
     protected float MastRadius => (0.02f + 0.0085f * R.Length) * (At.Main ? 1 : Geo.Lerp(0.45f, 1, At.Size));
-    protected float Foot => At.Main ? D.Cabin?.Sole ?? D.Decks[0].Height(0) : Floor;
+    protected float Foot => D.Tall is { } t ? At.Main ? t.HoldY : t.GunDeckY(D, MastZ) : At.Main ? D.Cabin?.Sole ?? D.Decks[0].Height(0) : Floor;
     /// <summary>The floor around the mast. A mizzen can stand in the cockpit.</summary>
     protected float Floor => !At.Main && D.Cabin is { } c && MastZ > c.CockpitAft && MastZ < c.Aft ? c.CockpitSole : D.FloorAt(MastZ);
     /// <summary>How far the mast leans to the bow, in metres per metre.</summary>
@@ -57,7 +57,7 @@ public abstract class RigFeature(ShipDesign design, Stick stick) : Feature(desig
         get
         {
             float r = MastRadius, floor = Floor;
-            Vector3 stand = new(D.Cabin is null ? 0 : r + 0.45f, floor, MastZ - (D.Cabin is null ? 0.45f : 0));
+            Vector3 stand = new(D.Closed ? r + 0.45f : 0, floor, MastZ - (D.Closed ? 0 : 0.45f));
             // Behind a mast at the very stern there is nothing to stand on.
             if (At.Id == "mizzen" && R.SecondMast == SecondMast.Jigger)
             {
@@ -131,7 +131,7 @@ public abstract class RigFeature(ShipDesign design, Stick stick) : Feature(desig
 
     private Vector3 ShroudFoot(int side, float z)
     {
-        float rail = Form.RailAt(z);
+        float rail = D.TopAt(z);
         return new Vector3(side * (Form.HalfBreadth(z, rail) + 0.02f), rail + 0.02f, z);
     }
 

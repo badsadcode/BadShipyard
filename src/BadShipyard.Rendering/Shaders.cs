@@ -46,7 +46,7 @@ internal static class Shaders
     public const string ObjectFragment = "in vec3 vWorld; in vec3 vShip; in vec3 vNormal; in vec2 vUv; in vec3 vColor;\n" + Common + """
 
         uniform sampler2D uTexture; uniform sampler2D uNormal; uniform int uMode; uniform int uCloth; uniform vec3 uTint;
-        uniform vec4 uClipA; uniform vec4 uClipB; uniform vec3 uRoomMin; uniform vec3 uRoomMax; uniform vec3 uLamp; uniform int uPlain;
+        uniform vec4 uClipA; uniform vec4 uClipB; uniform vec3 uRoomMin; uniform vec3 uRoomMax; uniform vec3 uLamp; uniform float uFade; uniform int uPlain;
         out vec4 oColor;
         void main() {
             if (dot(uClipA, vec4(vShip, 1.0)) < 0.0 || dot(uClipB, vec4(vShip, 1.0)) < 0.0) discard;
@@ -75,7 +75,7 @@ internal static class Shaders
             vec3 light = ambient * (room ? 0.62 : 1.0) + vec3(1.62, 1.44, 1.18) * sun;
             if (room) {
                 vec3 to = uLamp - vShip; float far = length(to);
-                light += vec3(1.0, 0.62, 0.30) * (0.35 + 0.65 * max(dot(n, to / far), 0.0)) * 0.9 / (0.6 + far * far * 0.7);
+                light += vec3(1.0, 0.62, 0.30) * (0.35 + 0.65 * max(dot(n, to / far), 0.0)) * 0.9 / (0.6 + far * far * uFade);
             }
             vec3 h = normalize(uSun + normalize(uEye - vWorld));
             vec3 color = albedo * light + vec3(0.10) * pow(max(dot(n, h), 0.0), 34.0) * lit * float(1 - uCloth);

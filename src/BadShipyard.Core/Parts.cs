@@ -23,6 +23,8 @@ public sealed record ShipPart(string Id, string Type, string Label, string? Pare
     /// <summary>The loose object this part belongs to. If that is replaced, this part goes with it.</summary>
     public string? Prop { get; init; }
     public Climb? Climb { get; init; }
+    /// <summary>For cannons: on a wheeled carriage behind a port, and not on a slide. The crew works differently at it.</summary>
+    public bool Wheeled { get; init; }
 }
 
 /// <summary>Steps along a part's own +Y.</summary>

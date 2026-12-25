@@ -7,7 +7,7 @@ public sealed class AnchorFeature(ShipDesign design) : Feature(design)
 {
     private float Size => Math.Clamp(0.2f + 0.038f * R.Length, 0.32f, 0.85f);
     private float Z => Form.StemZ(R.Freeboard) - 0.10f * R.Length - 0.12f;
-    private Vector3 Block { get { float rail = Form.RailAt(Z); return new(-Form.HalfBreadth(Z, rail) - 0.06f - Size * 0.2f, rail + 0.02f, Z); } }
+    private Vector3 Block { get { float rail = D.TopAt(Z); return new(-Form.HalfBreadth(Z, rail) - 0.06f - Size * 0.2f, rail + 0.02f, Z); } }
 
     private Vector3? Capstan => CapstanFeature.Place(D);
     private Vector3? Windlass
@@ -28,7 +28,7 @@ public sealed class AnchorFeature(ShipDesign design) : Feature(design)
         float drop = MathF.Round(4 + R.Draft * 4), slack = 0.06f, floor = D.FloorAt(Z), x = -MathF.Max(0, Form.Inside(Z, floor) - 0.4f);
         var reach = new Vector3(x, floor, Z);
         // On open boats the bow is too narrow to stand in, so one leans over from the end of the floor.
-        if (D.Cabin is null) { float z = MathF.Min(Z, D.Decks.Max(d => d.Z1) - 0.35f); reach = new(0, D.FloorAt(z), z); }
+        if (!D.Closed) { float z = MathF.Min(Z, D.Decks.Max(d => d.Z1) - 0.35f); reach = new(0, D.FloorAt(z), z); }
         ship.Add("anchor", "anchor", "Anchor", block - new Vector3(0, slack, 0), use: Windlass is null && Capstan is null ? new Interaction(reach, block, "Drop anchor") : null, box: (new(-Size * 0.35f, -Size * 1.2f, -Size * 0.5f), new(Size * 0.35f, 0, Size * 0.5f)));
         ship.Add("anchor_line", "rope", "Anchor line", block);
         var line = new Track("anchor_line", TrackPath.Scale, [0, 1], [new(1, slack, 1, 0), new(1, drop + slack, 1, 0)]);
@@ -92,6 +92,8 @@ public sealed class MooringFeature(ShipDesign design) : Feature(design)
             if (place == "middle" && R.Length < 10) continue;
             var p = Form.Point(t, 1);
             if (R.Hull == HullKind.Raft) p.X -= D.Logs.Apart / 2 - Form.Wall / 2;
+            // On a big ship the side is raised there.
+            if (D.Tall is not null) { p.Y = D.TopAt(p.Z); p.X = Form.HalfBreadth(p.Z, p.Y); }
             foreach (int side in new[] { 1, -1 }) yield return ($"mooring_{place}_{(side > 0 ? "port" : "starboard")}", $"{(R.Cover == Cover.Planks ? "Cleat" : "Place for a rope")}, {place}, {(side > 0 ? "port" : "starboard")}", new((p.X - Form.Wall / 2) * side, p.Y + 0.03f, p.Z));
         }
     }
@@ -103,7 +105,7 @@ public sealed class MooringFeature(ShipDesign design) : Feature(design)
             // Stand on the nearest piece of floor.
             float aft = D.Decks.Min(d => d.Z0), fore = D.Decks.Max(d => d.Z1), spare = MathF.Min(0.35f, (fore - aft) / 2), z = Math.Clamp(at.Z, aft + spare, fore - spare), floor = D.FloorAt(z);
             float x = MathF.Sign(at.X) * MathF.Max(0, Form.Inside(z, floor) - 0.35f);
-            if (D.Cabin is null && R.Length < 9) x = 0;
+            if (!D.Closed && R.Length < 9) x = 0;
             ship.Add(id, "mooring", label, at, use: new Interaction(new(x, floor, z), at, "Tie up"));
         }
     }

@@ -17,6 +17,9 @@ public sealed record DeckArea(string Id, string Label, float Z0, float Z1, Func<
         }
     }
 
+    /// <summary>A floor in a room under the deck.</summary>
+    public bool Below => Id is "sole" or "gundeck" or "hold";
+
     public IReadOnlyList<Hole> Holes => [.. Openings.Select(o => new Hole(o.MinZ, o.MaxZ, o.MinX, o.MaxX))];
 }
 
@@ -63,8 +66,14 @@ public sealed class ShipDesign
     public Palette Colors { get; }
     public IReadOnlyList<DeckArea> Decks { get; }
     public CabinPlan? Cabin { get; }
+    /// <summary>Decks, castles and rooms of a big ship.</summary>
+    public TallPlan? Tall { get; }
+    /// <summary>Whether a deck runs from stern to bow with rooms under it, and not only a floor.</summary>
+    public bool Closed => Cabin is not null || Tall is not null;
     /// <summary>What could not be built as asked, in words for the user.</summary>
     public List<string> Notes { get; } = [];
+    /// <summary>What stands on the stern of a big ship.</summary>
+    public string ShipName => NameBoard.For(R);
     /// <summary>Where the widest part of the ship is.</summary>
     public float MidZ { get; }
 
@@ -77,6 +86,17 @@ public sealed class ShipDesign
         Colors = PickColors(R);
         Form = new HullForm(R);
         MidZ = Form.Point(0.5f, 0.6f).Z;
+        if (R.Layout == Layout.Decks)
+        {
+            Tall = TallPlan.For(this, out string? why);
+            if (Tall is null)
+            {
+                Notes.Add($"Not several decks: {why}. Built with one deck and a cabin.");
+                R = R with { Layout = Layout.Cabin, Figurehead = Figurehead.None };
+                Form = new HullForm(R);
+            }
+            else if (Tall.Ports.Count < R.Broadside) Notes.Add($"There is room for {Tall.Ports.Count} of {R.Broadside} guns on each side.");
+        }
         if (R.Layout == Layout.Cabin)
         {
             Cabin = PlanCabin(out string? why);
@@ -86,14 +106,14 @@ public sealed class ShipDesign
                 R = R with { Layout = Layout.Open, Thwarts = R.Length < 9 ? 3 : 0 };
             }
         }
-        Decks = Cabin is { } cabin ? CabinDecks(cabin) : R.Hull == HullKind.Raft ? [RaftDeck()] : R.Layout == Layout.Covered ? [Cockpit()] : R.Layout == Layout.Flat ? [LevelDeck()] : OpenDecks();
+        Decks = Tall is { } tall ? tall.Decks(this) : Cabin is { } cabin ? CabinDecks(cabin) : R.Hull == HullKind.Raft ? [RaftDeck()] : R.Layout == Layout.Covered ? [Cockpit()] : R.Layout == Layout.Flat ? [LevelDeck()] : OpenDecks();
         if (R.Steering == Steering.SteeringOar && Form.HasTransom || R.Steering is Steering.Tiller or Steering.Wheel && !Form.HasTransom)
         {
             var fits = Form.HasTransom ? Steering.Tiller : Steering.SteeringOar;
             Notes.Add(Form.HasTransom ? "A steering oar needs a pointed stern, so this ship has a rudder and tiller." : "A pointed stern has no place for a rudder yet, so this ship has a steering oar.");
             R = R with { Steering = fits };
         }
-        if (R.Steering == Steering.Wheel && Cabin is null)
+        if (R.Steering == Steering.Wheel && !Closed)
         {
             Notes.Add("A wheel needs a cockpit, so this open boat has a tiller.");
             R = R with { Steering = Steering.Tiller };
@@ -178,6 +198,26 @@ public sealed class ShipDesign
             }
             else r = r with { Thwarts = 0, OarPairs = Math.Min(r.OarPairs, 1), Paddles = false, Rig = Rig.None, Steering = Steering.None, Shields = false, Awning = false, Load = Load.None, Anchor = false, Lifelines = false, Transom = 0, BowWidth = 0, Freeboard = MathF.Min(r.Freeboard, 0.3f), Draft = MathF.Min(r.Draft, 0.3f) };
         }
+        if (r.Layout == Layout.Decks)
+        {
+            if (IsWreck || r.Hull != HullKind.Round || r.Cover != Cover.Planks)
+            {
+                Notes.Add(IsWreck ? "Wrecks have one deck so far." : "Several decks need a round hull of planks, so there is only one.");
+                r = r with { Layout = IsWreck ? Layout.Flat : Layout.Cabin };
+            }
+            else
+            {
+                bool mermaid = r.Figurehead == Figurehead.Mermaid;
+                if (r.Rig is not (Rig.None or Rig.Square)) Notes.Add("A ship with several decks carries square sails on three masts.");
+                if (r.Guns > 0) Notes.Add("The guns of a ship with several decks stand behind ports: set the guns per side.");
+                r = r with { Transom = MathF.Max(r.Transom, 0.5f), BowWidth = 0, Steering = Steering.Wheel, Thwarts = 0, OarPairs = 0, Paddles = false, Shields = false, Awning = false, Rig = r.Rig == Rig.None ? Rig.None : Rig.Square, SecondMast = SecondMast.None, Topsails = false, Guns = 0, Figurehead = mermaid ? Figurehead.Mermaid : Figurehead.None, Clinker = false, Bulwark = MathF.Max(r.Bulwark, 0.8f) };
+            }
+        }
+        if (r.Figurehead == Figurehead.Mermaid && r.Layout != Layout.Decks)
+        {
+            Notes.Add("The mermaid needs the bow of a ship with several decks.");
+            r = r with { Figurehead = Figurehead.None };
+        }
         if (r.BowWidth > 0.05f && r.Figurehead != Figurehead.None) r = r with { Figurehead = Figurehead.None };
         if (r.Hull == HullKind.Dugout) r = r with { Clinker = false };
         if (r.Ramps && (r.Layout != Layout.Flat || r.BowWidth < 0.3f))
@@ -219,7 +259,7 @@ public sealed class ShipDesign
     }
 
     /// <summary>How far one can go from <paramref name="z"/> before the room inside is narrower than <paramref name="half"/>.</summary>
-    private float Reach(float z, float direction, float y, float half)
+    internal float Reach(float z, float direction, float y, float half)
     {
         float step = direction * R.Length / 400;
         // A flat bottom that rises towards the end would come through the floor.
@@ -228,7 +268,7 @@ public sealed class ShipDesign
         return z;
     }
 
-    private float InWall(float z, float y) => MathF.Max(0, Form.HalfBreadth(z, y) - Form.Wall * 0.45f);
+    internal float InWall(float z, float y) => MathF.Max(0, Form.HalfBreadth(z, y) - Form.Wall * 0.45f);
 
     // ---------------------------------------------------------------- open boats
 
@@ -346,9 +386,33 @@ public sealed class ShipDesign
     /// <summary>The highest floor a person could stand on at a place outdoors.</summary>
     public float FloorAt(float z)
     {
+        if (Tall is { } t) return t.FloorAt(this, z);
         if (Cabin is not null) return DeckY(z);
         var deck = Decks.FirstOrDefault(d => z >= d.Z0 && z <= d.Z1);
         return deck?.Height(z) ?? Decks[0].Height(z);
+    }
+
+    /// <summary>Where a wheel stands: the floor, the place of the helmsman and the hub along the ship.</summary>
+    public (float Floor, float Stand, float Hub) Helm => Tall is { } t ? (t.FloorAt(this, t.Aft - 2.2f), t.Aft - 2.4f, t.Aft - 1.88f) : (Cabin!.CockpitSole, Cabin.CockpitAft + 0.33f, Cabin.CockpitAft + 0.85f);
+
+    /// <summary>The upper edge of the side, also where it is raised at the ends of a big ship.</summary>
+    public float TopAt(float z) => Tall?.TopAt(this, z) ?? Form.RailAt(z);
+
+    /// <summary>Rooms as boxes, for whoever lights them.</summary>
+    public IEnumerable<(string Id, Vector3 Min, Vector3 Max)> Rooms
+    {
+        get
+        {
+            if (Cabin is { } c) yield return ("cabin", new(-9, c.Sole - 0.1f, c.Aft + 0.06f), new(9, c.Roof + 0.08f, c.Fore + 0.1f));
+            if (Tall is not { } t) yield break;
+            float High(Func<float, float> y, float a, float b) => MathF.Max(y(a), y(b));
+            float Low(Func<float, float> y, float a, float b) => Enumerable.Range(0, 9).Min(i => y(Geo.Lerp(a, b, i / 8f)));
+            float stern = -R.Length / 2, bow = R.Length / 2;
+            yield return ("cabin", new(-9, Low(DeckY, stern, t.Aft) - 0.1f, stern - 1), new(9, High(DeckY, stern, t.Aft) + t.Rise - 0.03f, t.Aft - 0.05f));
+            yield return ("forecastle", new(-9, Low(DeckY, t.Fore, bow) - 0.1f, t.Fore + 0.05f), new(9, High(DeckY, t.Fore, bow) + t.Rise - 0.03f, bow));
+            yield return ("gundeck", new(-9, Low(z => t.GunDeckY(this, z), t.GunRoom.Z0, t.GunRoom.Z1) - 0.02f, t.GunRoom.Z0 - 0.1f), new(9, High(DeckY, t.GunRoom.Z0, t.GunRoom.Z1) - 0.03f, t.GunRoom.Z1 + 0.1f));
+            yield return ("hold", new(-9, t.HoldY - 0.1f, t.Hold.Z0 - 0.1f), new(9, High(z => t.GunDeckY(this, z), t.Hold.Z0, t.Hold.Z1) - 0.03f, t.Hold.Z1 + 0.1f));
+        }
     }
 
     /// <summary>Faded, and stained where the water comes and goes.</summary>

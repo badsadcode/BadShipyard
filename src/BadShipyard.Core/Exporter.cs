@@ -150,6 +150,7 @@ public static class Exporter
         {
             if (place && part.Use?.When is { } when) about["when"] = When(when);
             if (!place && part.Climb is { } climb) about["climb"] = Steps(climb);
+            if (!place && part.Wheeled) about["wheels"] = true;
             if (part.Prop is { } prop && props.Any(p => p.Id == prop)) about["prop"] = prop;
             return about;
         }
@@ -305,6 +306,7 @@ public static class Exporter
                 if (p.Use is { } use) part["use"] = new JsonObject { ["verb"] = use.Verb, ["stand"] = V(use.Stand), ["look"] = V(use.Look), ["facing"] = V(use.Facing) };
                 if (p.Use?.When is { } when) part["use"]!["when"] = When(when);
                 if (p.Climb is { } climb) part["climb"] = Steps(climb);
+                if (p.Wheeled) part["wheels"] = true;
                 return (JsonNode)part;
             })]);
             json["controls"] = new JsonArray([.. ship.Structure.Controls.Select(c => (JsonNode)new JsonObject
@@ -313,6 +315,10 @@ public static class Exporter
                 ["animation"] = options.Animations ? c.Id : null, ["seconds"] = N(c.Seconds), ["moves"] = new JsonArray([.. c.Tracks.Select(t => t.Part).Distinct().Select(t => (JsonNode)t!)]),
             })]);
             json["decks"] = new JsonArray([.. d.Decks.Select(k => (JsonNode)new JsonObject { ["id"] = k.Id, ["label"] = k.Label, ["height"] = N(k.Height((k.Z0 + k.Z1) / 2)), ["aft"] = N(k.Z0), ["fore"] = N(k.Z1) })]);
+            if (d.Tall is { } tall) json["stairs"] = new JsonArray([.. new[] { tall.ToGunDeck, tall.ToHold }.Concat(tall.Outdoors).Select(f => (JsonNode)new JsonObject
+            {
+                ["id"] = f.Id, ["label"] = f.Label, ["x"] = N(f.X), ["width"] = N(f.Half * 2), ["top"] = N(f.Top), ["foot"] = N(f.Foot), ["high"] = N(f.High), ["low"] = N(f.Low),
+            })]);
         }
         if (options.Props == PropExport.Slots) json["slots"] = true;
         if (options.Props != PropExport.Merged)
@@ -326,6 +332,7 @@ public static class Exporter
                 if (parts.Length > 0) about["parts"] = new JsonArray(parts);
                 return (JsonNode)about;
             })]);
+        if (ship.Design.Tall is not null) json["shipName"] = ship.Design.ShipName;
         json["recipe"] = JsonNode.Parse(ship.Recipe.ToJson());
         return json;
 

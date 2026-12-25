@@ -94,6 +94,14 @@ public sealed class Solids
                 foreach (float u in form.Corner > 0 ? new[] { 0, form.Corner, 1 } : [0, 0.3f, 0.6f, 1]) { var p = form.Point(t, u); points.Add(p); if (p.X > 0.001f) points.Add(Geo.Mirror(p)); }
             result.Add(Hull(points));
         }
+        // The raised ends of a big ship.
+        if (design.Tall is { } tall) foreach (bool aft in new[] { true, false })
+        {
+            var points = new List<Vector3>();
+            foreach (float s in new[] { 0, 0.5f, 1 })
+                foreach (float up in new[] { design.R.Bulwark, tall.Rise + TallPlan.Breastwork }) { var p = tall.At(design, aft, s, up); points.Add(p); if (p.X > 0.001f) points.Add(Geo.Mirror(p)); }
+            result.Add(Hull(points));
+        }
         return result;
     }
 

@@ -9,19 +9,25 @@ public sealed class CapstanFeature(ShipDesign design) : Feature(design)
     public const float Hands = 1.02f, Walk = 1.05f;
     /// <summary>Rope comes in by one round of the drum with every turn.</summary>
     public const float Drum = 0.17f;
-    private const float Reach = 1.28f, Room = Walk + ShipDesign.PersonRadius + 0.04f;
+    private const float Reach = 1.28f;
+    /// <summary>Half the width of the circle that has to stay free.</summary>
+    internal const float Room = Walk + ShipDesign.PersonRadius + 0.04f;
     private const int Bars = 6;
+
+    /// <summary>On a big ship it stands on the forecastle, out of the way of masts and hatches.</summary>
+    private static DeckArea Floor(ShipDesign d) => d.Tall is null ? d.Decks[0] : d.Decks.First(k => k.Id == "forecastle");
 
     /// <summary>Its foot on the deck, or null if nobody could walk around it.</summary>
     public static Vector3? Place(ShipDesign d)
     {
         if (!d.R.Capstan || d.IsWreck || d.R.Layout is Layout.Covered or Layout.Open || d.Cabin is null && d.R.OarPairs > 0) return null;
-        var deck = d.Decks[0];
+        var deck = Floor(d);
         var masts = Stick.All(d);
         Vector3? best = null;
         float most = 0;
         // Ahead of the middle of the ship, towards the anchor.
-        for (float z = MathF.Max(deck.Z0, -0.1f * d.R.Length) + Room; z < deck.Z1 - Room; z += 0.1f)
+        var (from, to) = d.Tall is not null ? (deck.Z0, deck.Z1) : (MathF.Max(deck.Z0, -0.1f * d.R.Length), deck.Z1);
+        for (float z = from + Room; z < to - Room; z += 0.1f)
         {
             float y = deck.Height(z), side = float.MaxValue;
             for (float at = -Room; at <= Room + 0.01f; at += Room / 4) side = MathF.Min(side, MathF.Min(deck.Half(z + at), d.Form.Inside(z + at, deck.Height(z + at))) - MathF.Sqrt(MathF.Max(0, Room * Room - at * at)));
@@ -59,7 +65,7 @@ public sealed class CapstanFeature(ShipDesign design) : Feature(design)
         // The first one is aft of the middle.
         float a = MathF.PI + MathF.Tau * bar / Bars;
         Vector3 stand = at + new Vector3(MathF.Sin(a), 0, MathF.Cos(a)) * Walk, ahead = new(MathF.Cos(a), 0, -MathF.Sin(a));
-        stand.Y = D.Decks[0].Height(stand.Z);
+        stand.Y = Floor(D).Height(stand.Z);
         return new Interaction(stand, stand + ahead * 0.4f + new Vector3(0, Hands, 0), verb);
     }
 

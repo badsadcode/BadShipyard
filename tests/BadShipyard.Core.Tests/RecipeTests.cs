@@ -15,7 +15,7 @@ public class RecipeTests
     [Fact]
     public void Numbers_are_brought_into_range_and_nonsense_is_refused()
     {
-        Assert.Equal(30, ShipRecipe.FromJson("""{ "length": 4000 }""").Length);
+        Assert.Equal(45, ShipRecipe.FromJson("""{ "length": 4000 }""").Length);
         foreach (string bad in new[] { "", "null", "[1", """{ "rig": "jetEngine" }""", """{ "palette": "none such" }""", """{ "hullColor": "blueish" }""", """{ "version": 2 }""" })
             Assert.Throws<FormatException>(() => ShipRecipe.FromJson(bad));
     }

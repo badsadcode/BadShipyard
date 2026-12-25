@@ -8,12 +8,12 @@ public sealed class RudderFeature(ShipDesign design) : Feature(design)
     private const float MaxAngle = 35, MaxWheel = 360;
 
     private Vector3 Foot { get { float y = -R.Draft - R.Keel + 0.02f; return new(0, y, Form.SternZ(y) - 0.012f); } }
-    private Vector3 Head { get { float y = Form.RailY(0) + 0.1f; return new(0, y, Form.SternZ(y) - 0.012f); } }
+    private Vector3 Head { get { float y = D.Tall is null ? Form.RailY(0) + 0.1f : Form.RailY(0) - R.Bulwark - 1.0f; return new(0, y, Form.SternZ(y) - 0.012f); } }
     private float Tall => Vector3.Distance(Foot, Head);
     private float TillerLength => Math.Clamp(0.14f * R.Length, 0.6f, 1.5f);
     private float Chord => 0.05f * R.Length + 0.1f;
 
-    private Vector3 Hub { get { var c = D.Cabin!; return new(0, c.CockpitSole + 0.92f, c.CockpitAft + 0.85f); } }
+    private Vector3 Hub { get { return new(0, D.Helm.Floor + 0.92f, D.Helm.Hub); } }
 
     public override void Describe(ShipStructure ship, Solids solids)
     {
@@ -21,9 +21,9 @@ public sealed class RudderFeature(ShipDesign design) : Feature(design)
         if (R.Steering == Steering.Wheel)
         {
             var hub = Hub;
-            float floor = D.Cabin!.CockpitSole;
+            float floor = D.Helm.Floor;
             solids.Box(new(-0.11f, floor, hub.Z + 0.06f), new(0.11f, hub.Y + 0.05f, hub.Z + 0.26f));
-            ship.Add("helm", "helm", "Helm", hub, use: new Interaction(new(0, floor, D.Cabin.CockpitAft + 0.33f), hub, "Steer"), box: (new(-0.55f, -0.55f, -0.05f), new(0.55f, 0.55f, 0.05f)));
+            ship.Add("helm", "helm", "Helm", hub, use: new Interaction(new(0, floor, D.Helm.Stand), hub, "Steer"), box: (new(-0.55f, -0.55f, -0.05f), new(0.55f, 0.55f, 0.05f)));
             ship.Turns("steer", "helm", "Helm", Vector3.UnitZ, -MaxWheel, MaxWheel, 0, 3.2f, ship.Turning("rudder", Vector3.UnitY, -MaxAngle, MaxAngle, 0));
             return;
         }
@@ -55,7 +55,7 @@ public sealed class RudderFeature(ShipDesign design) : Feature(design)
     {
         const float rim = 0.4f;
         var hub = Hub;
-        float floor = D.Cabin!.CockpitSole;
+        float floor = D.Helm.Floor;
         var post = parts.Hull;
         post.With(Colors.Trim, Atlas.Timber).Box(new(-0.09f, floor, hub.Z + 0.08f), new(0.09f, hub.Y - 0.06f, hub.Z + 0.24f), false);
         post.Box(new(-0.12f, hub.Y - 0.06f, hub.Z + 0.045f), new(0.12f, hub.Y + 0.06f, hub.Z + 0.27f));

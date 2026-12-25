@@ -131,7 +131,7 @@ static int Picture(Arguments a)
         Custom.Camera = (Point(eye), Point(a.Value("--target") ?? "0,1,0"));
     }
     if (ship.Design.IsWreck && views.Split(',').Any(Cameras.OnBoard.Contains)) throw new ArgumentException($"Nobody stands on a wreck. Views: {string.Join(", ", Cameras.Outside)}.");
-    var names = views == "all" ? ship.Design.IsWreck ? Cameras.Outside : Cameras.Outside.Concat(ship.Design.Cabin is null ? Cameras.OnBoard.Take(2) : Cameras.OnBoard) : views.Split(',');
+    var names = views == "all" ? Cameras.For(ship.Design).ToArray() : views.Split(',');
     int[] levels = a.Flag("--lods") ? [0, 1, 2] : [int.Parse(a.Value("--level") ?? "0")];
     var section = (a.Value("--section") ?? "whole").ToLowerInvariant() switch { "whole" => Section.Whole, "lengthwise" => Section.Lengthwise, "belowdeck" => Section.BelowDeck, _ => throw new FormatException("--section is lengthwise or belowdeck.") };
     bool wire = a.Flag("--wire"), water = !a.Flag("--no-water");
