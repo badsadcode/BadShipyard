@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace BadShipyard.Core;
 
 /// <param name="Meshes">Geometry by part id. Parts without geometry at this level are missing.</param>
@@ -18,6 +20,9 @@ public sealed class Ship
     public ShipStructure Structure { get; }
     public IReadOnlyList<ShipLod> Lods { get; }
     public MeshData Walk { get; }
+    /// <summary>The same without loose objects, whose boxes are in <see cref="PropBoxes"/>.</summary>
+    public MeshData BareWalk { get; }
+    public IReadOnlyDictionary<string, (Vector3 Min, Vector3 Max)> PropBoxes { get; }
     public IReadOnlyList<MeshData> Blocks { get; }
     public Hydrostatics Water { get; }
     public IReadOnlyList<string> Notes => Design.Notes;
@@ -27,6 +32,8 @@ public sealed class Ship
         Design = design; Structure = structure; Lods = lods;
         // A wreck is solid as it looks from afar: that has its holes, but not every splinter.
         Walk = design.IsWreck ? Solids.From(lods[2].Meshes["hull"]).ToMesh() : solids.ToMesh();
+        BareWalk = design.IsWreck ? Walk : solids.Bare().ToMesh();
+        PropBoxes = solids.Props;
         Blocks = design.IsWreck ? [] : Solids.ConvexHull(design);
         Water = new Hydrostatics(design);
     }

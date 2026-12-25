@@ -115,7 +115,7 @@ public sealed class LoadFeature(ShipDesign design) : Feature(design)
 {
     private enum Kind { Crate, Barrel, Sacks, FishBox, Net, Pot, Coil }
     /// <summary>Place of the foot, half the width across and along, and the height.</summary>
-    private readonly record struct Item(Kind Kind, Vector3 At, float X, float Z, float High, float Turn, float Tone, ulong Seed);
+    private readonly record struct Item(Kind Kind, Vector3 At, float X, float Z, float High, float Turn, float Tone, ulong Seed, string Prop);
 
     private const float Aisle = 0.36f;
     private readonly List<Item> _items = [];
@@ -151,27 +151,47 @@ public sealed class LoadFeature(ShipDesign design) : Feature(design)
                 if (stands.Any(s => Near(s.Z, 0.34f) && MathF.Abs(s.Y - floor) < 0.7f && (s.X * side > 0.2f || MathF.Abs(s.X) + ShipDesign.PersonRadius > MathF.Abs(across) - x))) continue;
                 // Posts, chests and whatever else is already solid there.
                 if (solids.Occupied(new(across - x, floor + 0.06f, middle - along), new(across + x, floor + high, middle + along))) continue;
-                _items.Add(new(kind, new(across, floor, middle), x, along, high, turn, tone, seed));
+                string foot = Place(kind, new(across, floor, middle), x, along, high, turn, tone, seed), above = "";
                 float top = high;
                 if (stacked && kind is Kind.Crate or Kind.FishBox)
                 {
                     float less = kind == Kind.Crate ? 0.82f : 1;
-                    _items.Add(new(kind, new(across, floor + high, middle), x * less, along * less, high * less, -turn, tone * 0.94f, seed + 1));
+                    above = Place(kind, new(across, floor + high, middle), x * less, along * less, high * less, -turn, tone * 0.94f, seed + 1, foot);
                     top += high * less;
                 }
-                solids.Box(new(across - x, floor, middle - along), new(across + x, floor + top, middle + along));
+                Vector3 min = new(across - x, floor, middle - along), max = new(across + x, floor + top, middle + along), split = max with { Y = floor + high };
+                if (above == "") solids.Loose(min, max, (foot, min, max)); else solids.Loose(min, max, (foot, min, split), (above, min with { Y = split.Y }, max));
             }
+
+        string Place(Kind kind, Vector3 at, float x, float z, float high, float turn, float tone, ulong seed, string? on = null)
+        {
+            var (type, label, tags) = About(kind);
+            int number = _items.Count(i => i.Kind == kind) + 1;
+            string id = $"prop_{type}_{number}";
+            _items.Add(new(kind, at, x, z, high, turn, tone, seed, id));
+            // Its back is to the side of the ship, its front to the way through.
+            ship.AddProp(id, type, $"{label} {number}", at, Geo.Turn(Vector3.UnitY, turn - MathF.Sign(at.X) * 90), new(z * 2, high, x * 2), on is null ? Mount.Floor : Mount.Surface, seed, tags, on);
+            return id;
+        }
     }
+
+    private static (string Type, string Label, string[] Tags) About(Kind kind) => kind switch
+    {
+        Kind.Crate => ("crate", "Crate", ["wood", "cargo"]), Kind.Barrel => ("barrel", "Barrel", ["wood", "cargo"]), Kind.Sacks => ("sacks", "Sacks", ["cloth", "cargo"]),
+        Kind.FishBox => ("fish_crate", "Fish crate", ["wood", "fishing"]), Kind.Net => ("net_pile", "Net", ["rope", "fishing"]), Kind.Pot => ("lobster_pot", "Lobster pot", ["wood", "fishing"]), _ => ("rope_coil", "Coil of rope", ["rope"]),
+    };
 
     public override void Build(PartMeshes parts, Detail detail)
     {
         var b = parts.Hull;
         foreach (var item in _items)
         {
+            b.Begin(item.Prop);
             b.Transform = Matrix4x4.CreateRotationY(Geo.Radians(item.Turn)) * Matrix4x4.CreateTranslation(item.At);
             if (detail.Level > 1) { if (item.High > 0.3f) b.With(Tint(item), Atlas.Timber).Box(new(-item.X * 0.9f, 0, -item.Z * 0.9f), new(item.X * 0.9f, item.High * 0.92f, item.Z * 0.9f), false); }
             else Draw(b, detail, item);
         }
+        b.End();
         b.Transform = Matrix4x4.Identity;
         if (R.Load == Load.Fishing && R.Hull != HullKind.Raft) Draped(b, detail);
     }

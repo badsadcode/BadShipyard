@@ -11,14 +11,52 @@ public readonly record struct Vertex(Vector3 Position, Vector3 Normal, Vector2 U
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct MorphDelta(Vector3 Position, Vector3 Normal);
 
-public sealed class MeshData(Vertex[] vertices, int[] indices, MorphDelta[]? morph = null)
+/// <summary>The corners and indices in a mesh that belong to one loose object.</summary>
+public readonly record struct PropRange(string Prop, int FirstVertex, int EndVertex, int FirstIndex, int EndIndex);
+
+public sealed class MeshData(Vertex[] vertices, int[] indices, MorphDelta[]? morph = null, PropRange[]? props = null)
 {
     public static readonly MeshData Empty = new([], []);
     public Vertex[] Vertices { get; } = vertices;
     public int[] Indices { get; } = indices;
     /// <summary>The second shape, one entry per vertex. Sails use it to fill from the other side.</summary>
     public MorphDelta[]? Morph { get; } = morph;
+    /// <summary>Loose objects inside this mesh, in the order of their corners.</summary>
+    public PropRange[] Props { get; } = props ?? [];
     public int TriangleCount => Indices.Length / 3;
+
+    /// <summary>This mesh without its loose objects.</summary>
+    public MeshData Bare()
+    {
+        if (Props.Length == 0) return this;
+        var vertices = new List<Vertex>();
+        var indices = new List<int>();
+        int vertex = 0, index = 0;
+        foreach (var p in Props) { Keep(p.FirstVertex, p.FirstIndex); (vertex, index) = (p.EndVertex, p.EndIndex); }
+        Keep(Vertices.Length, Indices.Length);
+        return new MeshData([.. vertices], [.. indices]);
+
+        void Keep(int endVertex, int endIndex)
+        {
+            int shift = vertices.Count - vertex;
+            vertices.AddRange(Vertices[vertex..endVertex]);
+            foreach (int i in Indices[index..endIndex]) indices.Add(i + shift);
+        }
+    }
+
+    /// <summary>One loose object, by name.</summary>
+    public MeshData Only(string prop)
+    {
+        var vertices = new List<Vertex>();
+        var indices = new List<int>();
+        foreach (var p in Props.Where(p => p.Prop == prop))
+        {
+            int shift = vertices.Count - p.FirstVertex;
+            vertices.AddRange(Vertices[p.FirstVertex..p.EndVertex]);
+            foreach (int i in Indices[p.FirstIndex..p.EndIndex]) indices.Add(i + shift);
+        }
+        return new MeshData([.. vertices], [.. indices]);
+    }
 
     public (Vector3 Min, Vector3 Max) Bounds { get; } = vertices.Length == 0 ? (Vector3.Zero, Vector3.Zero)
         : vertices.Aggregate((Min: new Vector3(float.MaxValue), Max: new Vector3(float.MinValue)), (b, v) => (Vector3.Min(b.Min, v.Position), Vector3.Max(b.Max, v.Position)));
@@ -42,6 +80,8 @@ public sealed class MeshBuilder(bool plain = false, Stain? stain = null)
     private readonly List<Vertex> _vertices = [];
     private readonly List<int> _indices = [];
     private List<MorphDelta>? _morph;
+    private readonly List<PropRange> _props = [];
+    private (string Prop, int Vertex, int Index)? _prop;
 
     /// <summary>Low-poly look: flat faces in one colour, no texture.</summary>
     public bool Plain { get; } = plain;
@@ -53,7 +93,21 @@ public sealed class MeshBuilder(bool plain = false, Stain? stain = null)
 
     public MeshBuilder With(Vector3 color, Band band) { Color = color; Band = band; return this; }
 
-    public MeshData Build() => new([.. _vertices], [.. _indices], _morph is null ? null : [.. _morph]);
+    /// <summary>The next faces belong to this loose object, until <see cref="End"/>. An export can then take it out of the mesh.</summary>
+    public MeshBuilder Begin(string prop)
+    {
+        End();
+        _prop = (prop, _vertices.Count, _indices.Count);
+        return this;
+    }
+
+    public void End()
+    {
+        if (_prop is { } p && _indices.Count > p.Index) _props.Add(new(p.Prop, p.Vertex, _vertices.Count, p.Index, _indices.Count));
+        _prop = null;
+    }
+
+    public MeshData Build() { End(); return new([.. _vertices], [.. _indices], _morph is null ? null : [.. _morph], [.. _props]); }
 
     public static uint Pack(Vector3 srgb)
     {

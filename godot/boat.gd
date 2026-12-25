@@ -15,6 +15,8 @@ var walk: AnimatableBody3D
 var water_height := func(_place: Vector3) -> float: return 0.0
 
 var _levels: Array[Dictionary] = []
+## The ship's own meshes. Whatever a game adds below the model is not touched when the level changes.
+var _own: Array[Node] = []
 var _level := 0
 
 func _init(json_path: String) -> void:
@@ -25,6 +27,7 @@ func _init(json_path: String) -> void:
 	# Exported with "collision inside the model": that body would push against the hull around it. Here the shapes come from the collision file.
 	for body: StaticBody3D in model.find_children("*", "StaticBody3D", true, false): body.free()
 	player = model.find_child("AnimationPlayer", true, false)
+	_own = model.find_children("*", "MeshInstance3D", true, false)
 
 	# The coarser files only lend their meshes to the nodes of the first one, so moving parts keep working.
 	for level: Dictionary in data.levels:
@@ -42,6 +45,17 @@ func _init(json_path: String) -> void:
 		walk.collision_mask = 0
 		add_child(walk)
 		var shapes: Node3D = load(folder + data.collision.model).instantiate()
+		# With loose objects there is a second file, where each of them has a shape of its own.
+		if data.collision.has("props"):
+			shapes.find_child(data.collision.walk, true, false).free()
+			var pieces: Node3D = load(folder + data.collision.props).instantiate()
+			for node: MeshInstance3D in pieces.find_children("*", "MeshInstance3D", true, false):
+				var piece := CollisionShape3D.new()
+				piece.name = node.name
+				piece.transform = node.transform
+				piece.shape = node.mesh.create_trimesh_shape() if node.name == data.collision.walk else node.mesh.create_convex_shape()
+				walk.add_child(piece)
+			pieces.free()
 		for node: MeshInstance3D in shapes.find_children("*", "MeshInstance3D", true, false):
 			var shape := CollisionShape3D.new()
 			var on_board: bool = node.name == data.collision.walk
@@ -90,9 +104,21 @@ func control(id: String, value: float) -> void:
 
 func use_place(part: String) -> Node3D: return model.find_child("use_" + part, true, false)
 
+## Takes a loose object away, with its lid and its collision, and puts another one there if given.
+func swap(id: String, other: Node3D = null) -> void:
+	for prop: Dictionary in data.get("props", []):
+		if prop.id != id: continue
+		for gone: String in [id] + prop.get("parts", []):
+			for level: Dictionary in _levels: level.erase(gone)
+			var node := model.find_child(gone, true, false)
+			if node is MeshInstance3D: node.mesh = null
+		var shape := walk.get_node_or_null(id) if walk else null
+		if shape: shape.free()
+		if other: model.find_child(id, true, false).add_child(other)
+
 func show_level(level: int) -> void:
 	_level = level
-	for node: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+	for node: MeshInstance3D in _own:
 		node.mesh = _levels[level].get(String(node.name))
 
 func level_for(distance: float) -> int:

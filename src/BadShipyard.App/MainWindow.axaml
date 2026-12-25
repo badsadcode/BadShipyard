@@ -36,6 +36,12 @@
                   <CheckBox x:Name="LodsBox" Content="Two coarser levels of detail" />
                   <CheckBox x:Name="GodotBox" Content="Collision inside the model, for Godot" ToolTip.Tip="Godot turns it into a static body when it imports the file" />
                   <CheckBox x:Name="SharedBox" Content="One texture for all ships" ToolTip.Tip="PNG files beside the models instead of a copy inside each" />
+                  <TextBlock Text="Chests, barrels and other loose objects" Margin="0,6,0,0" />
+                  <ComboBox x:Name="PropsBox" HorizontalAlignment="Stretch" ToolTip.Tip="Own nodes can be swapped for other models in a game">
+                    <ComboBoxItem Content="Nodes of their own" />
+                    <ComboBoxItem Content="Part of the hull" />
+                    <ComboBoxItem Content="Left out, empty nodes instead" />
+                  </ComboBox>
                   <Button x:Name="ExportNowButton" Classes="primary" Content="Choose folder and export" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,8,0,0" />
                 </StackPanel>
               </Flyout>

@@ -48,11 +48,12 @@ The command line also lists `presets` and `settings`, renders a `picture` withou
 - **Wear** takes a ship from well kept to barely afloat: peeling paint, nailed-on boards, rust and torn sails. It changes the looks only, not how the ship floats.
 - **Wreck** turns any ship into decoration: stranded on its side, broken in two, or a skeleton of ribs. Then **Wear** says how long it has been there and **Buried** how deep it lies in the sand.
 - The right side plays moving parts and shows interaction points, floating data, collision, a cut-open ship and the triangles.
+- **Export** writes chests, barrels, crates and other loose objects as nodes of their own, so a game can swap them for better ones. They can also stay part of the hull, or be left out with empty nodes in their place. [How that works](docs/format.md#loose-objects).
 - Ctrl+Z and Ctrl+Y undo and redo.
 
 ## Cost
 
-Seed 1, from `badshipyard stats`. The budget is a setting, and the closest level never goes over it.
+Seed 1, from `badshipyard stats`. The budget is a setting, and the closest level never goes over it. Draw calls are with loose objects merged; as nodes of their own each adds one.
 
 | Ship | Budget | Triangles near / middle / far | Draw calls | Collision triangles |
 |---|---|---|---|---|

@@ -7,6 +7,11 @@ public sealed class Solids
 {
     private readonly List<Vector3> _corners = [];
     private readonly List<(Vector3 Min, Vector3 Max)> _boxes = [];
+    private readonly List<(int First, int End)> _loose = [];
+    private readonly Dictionary<string, (Vector3 Min, Vector3 Max)> _props = [];
+
+    /// <summary>The boxes of loose objects, in ship coordinates.</summary>
+    public IReadOnlyDictionary<string, (Vector3 Min, Vector3 Max)> Props => _props;
 
     public IReadOnlyList<Vector3> Corners => _corners;
     public int TriangleCount => _corners.Count / 3;
@@ -36,6 +41,23 @@ public sealed class Solids
         Quad(P(1, 0, 0), P(1, 1, 0), P(1, 1, 1), P(1, 0, 1), Vector3.UnitX);
         Quad(P(0, 0, 0), P(1, 0, 0), P(1, 1, 0), P(0, 1, 0), -Vector3.UnitZ);
         Quad(P(0, 0, 1), P(1, 0, 1), P(1, 1, 1), P(0, 1, 1), Vector3.UnitZ);
+    }
+
+    /// <summary>One box for a loose object, or for a stack of them, each with a box of its own for when it is taken away.</summary>
+    public void Loose(Vector3 min, Vector3 max, params (string Prop, Vector3 Min, Vector3 Max)[] each)
+    {
+        int first = _corners.Count;
+        Box(min, max);
+        _loose.Add((first, _corners.Count));
+        foreach (var (prop, low, high) in each) _props[prop] = (low, high);
+    }
+
+    /// <summary>Everything but the loose objects.</summary>
+    public Solids Bare()
+    {
+        var solids = new Solids();
+        for (int i = 0; i < _corners.Count; i++) if (!_loose.Any(l => i >= l.First && i < l.End)) solids._corners.Add(_corners[i]);
+        return solids;
     }
 
     public void Cells(IEnumerable<Cell> cells, IReadOnlyList<Hole> holes, Func<float, float, Vector3> map, Vector3 facing)

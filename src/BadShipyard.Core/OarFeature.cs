@@ -80,9 +80,22 @@ public sealed class OarFeature : Feature
                 }));
                 if (!_chests) continue;
                 ship.Add($"seat_{Name(side)}_{s.Index}", "seat", $"Rower's chest {s.Index}, {Name(side)}", new Vector3(x, SeatHeight(floor), s.Seat), use: use with { Verb = "Sit" });
-                solids.Box(new(x - 0.3f, floor, s.Seat - 0.17f), new(x + 0.3f, SeatHeight(floor), s.Seat + 0.17f));
+                string prop = $"prop_chest_{Name(side)}_{s.Index}";
+                ship.BelongsTo(prop);
+                // Rowers look aft, and so does the front of the chest.
+                ship.AddProp(prop, "chest", $"Rower's chest {s.Index}, {Name(side)}", new(x, floor, s.Seat), Geo.Turn(Vector3.UnitY, 180), new(0.62f, SeatHeight(0), 0.36f), Mount.Floor, Rng.For(R.Seed, prop).Next(), ["wood", "seat"], null, new PropUse("sit", new(0, SeatHeight(0), 0), Vector3.UnitZ));
+                Vector3 low = new(x - 0.3f, floor, s.Seat - 0.17f), high = new(x + 0.3f, SeatHeight(floor), s.Seat + 0.17f);
+                solids.Loose(low, high, (prop, low, high));
             }
             if (tracks.Count > 0) ship.Controls.Add(new Control($"row_{Name(side)}", tracks[0].Part, $"{(_paddles ? "Paddles" : "Oars")}, {Name(side)}", "cycle", Vector3.UnitY, 0, 1, 0, "strokes", _chests ? 2.6f : 2, true, tracks));
+        }
+        if (!R.Shields) return;
+        foreach (var s in Shields())
+        {
+            // It hangs against the side, and its front looks outward.
+            var x = Vector3.Cross(s.Up, s.Normal);
+            var turn = Quaternion.CreateFromRotationMatrix(new(x.X, x.Y, x.Z, 0, s.Up.X, s.Up.Y, s.Up.Z, 0, s.Normal.X, s.Normal.Y, s.Normal.Z, 0, 0, 0, 0, 1));
+            ship.AddProp(s.Prop, "shield", $"Shield {s.Index + 1}, {Name(s.Side)}", s.Middle - s.Normal * 0.012f, turn, new(ShieldRadius * 2, ShieldRadius * 2, 0.14f), Mount.Wall, Rng.For(R.Seed, s.Prop).Next(), ["wood"]);
         }
     }
 
@@ -127,23 +140,25 @@ public sealed class OarFeature : Feature
                 float floor = D.FloorAt(s.Seat), x = ChestX(s.Seat, floor) * side;
                 var tone = Rng.For(R.Seed, $"chest {side} {s.Index}");
                 b.With(Vector3.Lerp(Colors.Trim, Colors.Deck, tone.Range(0.15f, 0.6f)), Atlas.Timber);
+                b.Begin($"prop_chest_{Name(side)}_{s.Index}");
                 b.Box(new(x - 0.29f, floor, s.Seat - 0.16f), new(x + 0.29f, SeatHeight(floor) - 0.04f, s.Seat + 0.16f), false, !detail.Close);
                 if (detail.Close) b.Box(new(x - 0.31f, SeatHeight(floor) - 0.05f, s.Seat - 0.18f), new(x + 0.31f, SeatHeight(floor), s.Seat + 0.18f), false);
+                b.End();
             }
-        if (R.Shields) Shields(b, detail);
+        if (R.Shields) BuildShields(b, detail);
 
         static Vector3[] Blade(float x, float high, float thick) => [new(x, -high, -thick), new(x, high, -thick), new(x, high, thick), new(x, -high, thick)];
     }
 
-    private void Shields(MeshBuilder b, Detail detail)
+    private const float ShieldRadius = 0.4f;
+    private readonly record struct Shield(string Prop, int Side, int Index, Vector3 Middle, Vector3 Normal, Vector3 Along, Vector3 Up);
+
+    private IEnumerable<Shield> Shields()
     {
         // Between the oars, or evenly along the side.
         var places = _stations.Count > 1 ? _stations.Select(s => s.Lock + Spacing / 2).Prepend(_stations[0].Lock - Spacing / 2).ToList()
             : [.. Enumerable.Range(0, Math.Max(0, (int)((D.Decks[0].Z1 - D.Decks[0].Z0 - 1) / Spacing))).Select(i => D.Decks[0].Z0 + 1 + i * Spacing)];
-        Rng rng = Rng.For(R.Seed, "shields"), lost = Rng.For(R.Seed, "lost shields");
-        int style = rng.Index(3);
-        int sectors = detail.Level switch { 0 => detail.Between(8, 12), 1 => 8, _ => 4 };
-        sectors -= sectors % 4;
+        var lost = Rng.For(R.Seed, "lost shields");
         foreach (int side in new[] { 1, -1 })
             for (int k = 0; k < places.Count; k++)
             {
@@ -156,23 +171,33 @@ public sealed class OarFeature : Feature
                 var along = Vector3.Normalize(Vector3.UnitZ - normal * normal.Z);
                 var up = Vector3.Normalize(Vector3.Cross(along, normal));
                 if (up.Y < 0) up = -up;
-                Vector3 one = k % 2 == 0 ? Colors.Accent : Colors.Second, two = k % 2 == 0 ? Colors.Second : style == 1 ? Colors.Accent : Colors.Trim;
-                Vector3 Rim(int i, float r) { float a = MathF.Tau * (i + 0.5f) / sectors; return middle + (along * MathF.Cos(a) + up * MathF.Sin(a)) * r; }
-                const float radius = 0.4f;
-                b.Band = Atlas.Boards;
-                var face = middle + normal * 0.05f;
-                for (int i = 0; i < sectors; i++)
-                {
-                    bool first = style switch { 0 => i * 4 / sectors % 2 == 0, 1 => i * 2 / sectors == 0, _ => true };
-                    b.Color = first ? one : two;
-                    Vector3 p = Rim(i, radius), q = Rim(i + 1, radius);
-                    Vector2 Uv(Vector3 v) => Atlas.Boards.Uv(Vector3.Dot(v - middle, up) + k * 0.7f, 0.5f + Vector3.Dot(v - middle, along) / (radius * 2) * 0.6f);
-                    b.Face([face, p, q], [Uv(face), Uv(p), Uv(q)], normal);
-                    b.Color = Colors.Inside * 0.8f;
-                    b.Face([middle - normal * 0.012f, p, q], [Uv(face), Uv(p), Uv(q)], -normal);
-                }
-                if (detail.Level > 1) continue;
-                b.With(Iron * 1.35f, Atlas.Metal).Tube([middle + normal * 0.03f, middle + normal * 0.085f, middle + normal * 0.125f], n => n == 2 ? 0.02f : n == 1 ? 0.07f : 0.085f, detail.Close ? 6 : 4, false);
+                yield return new($"prop_shield_{Name(side)}_{k + 1}", side, k, middle, normal, along, up);
             }
+    }
+
+    private void BuildShields(MeshBuilder b, Detail detail)
+    {
+        int style = Rng.For(R.Seed, "shields").Index(3), sectors = detail.Level switch { 0 => detail.Between(8, 12), 1 => 8, _ => 4 };
+        sectors -= sectors % 4;
+        foreach (var (prop, _, k, middle, normal, along, up) in Shields())
+        {
+            b.Begin(prop);
+            Vector3 one = k % 2 == 0 ? Colors.Accent : Colors.Second, two = k % 2 == 0 ? Colors.Second : style == 1 ? Colors.Accent : Colors.Trim;
+            Vector3 Rim(int i) { float a = MathF.Tau * (i + 0.5f) / sectors; return middle + (along * MathF.Cos(a) + up * MathF.Sin(a)) * ShieldRadius; }
+            b.Band = Atlas.Boards;
+            var face = middle + normal * 0.05f;
+            for (int i = 0; i < sectors; i++)
+            {
+                bool first = style switch { 0 => i * 4 / sectors % 2 == 0, 1 => i * 2 / sectors == 0, _ => true };
+                b.Color = first ? one : two;
+                Vector3 p = Rim(i), q = Rim(i + 1);
+                Vector2 Uv(Vector3 v) => Atlas.Boards.Uv(Vector3.Dot(v - middle, up) + k * 0.7f, 0.5f + Vector3.Dot(v - middle, along) / (ShieldRadius * 2) * 0.6f);
+                b.Face([face, p, q], [Uv(face), Uv(p), Uv(q)], normal);
+                b.Color = Colors.Inside * 0.8f;
+                b.Face([middle - normal * 0.012f, p, q], [Uv(face), Uv(p), Uv(q)], -normal);
+            }
+            if (detail.Level < 2) b.With(Iron * 1.35f, Atlas.Metal).Tube([middle + normal * 0.03f, middle + normal * 0.085f, middle + normal * 0.125f], n => n == 2 ? 0.02f : n == 1 ? 0.07f : 0.085f, detail.Close ? 6 : 4, false);
+        }
+        b.End();
     }
 }

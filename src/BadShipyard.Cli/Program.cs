@@ -21,6 +21,7 @@ const string help = """
 
     export:   --preset arcade|decorative   --no-rooms  --no-parts  --no-animations  --no-interactions
               --no-physics  --no-collision  --no-lods  --godot-collision  --shared-texture
+              --props separate|merged|slots     loose objects: own nodes, part of the hull, or empty nodes only
     picture:  --view <name>,<name>  or  all    --size 1280x720   --level 0|1|2   --lods
               --section lengthwise|belowdeck   --wire   --no-water   --waves 0..1
               --move <control>=<0..1>          --eye x,y,z --target x,y,z
@@ -101,6 +102,7 @@ static int Export(Arguments a)
     if (a.Flag("--no-lods")) o = o with { Lods = false };
     if (a.Flag("--godot-collision")) o = o with { GodotCollision = true };
     if (a.Flag("--shared-texture")) o = o with { SharedTexture = true };
+    if (a.Value("--props") is { } props) o = o with { Props = props.ToLowerInvariant() switch { "separate" => PropExport.Separate, "merged" => PropExport.Merged, "slots" => PropExport.Slots, _ => throw new FormatException("--props is separate, merged or slots.") } };
     string folder = a.Value("--out") ?? "out";
     a.Done();
     foreach (string path in Exporter.Save(recipe, o, folder)) Console.WriteLine($"{path}  {new FileInfo(path).Length / 1024} KB");

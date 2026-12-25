@@ -16,7 +16,29 @@ public sealed record Interaction(Vector3 Stand, Vector3 Look, string Verb)
 /// </summary>
 /// <param name="Position">Relative to the parent part.</param>
 /// <param name="Box">A box around a moving part for collision, in its own coordinates.</param>
-public sealed record ShipPart(string Id, string Type, string Label, string? Parent, Vector3 Position, Quaternion Rotation, Surface Surface = Surface.Solid, Interaction? Use = null, (Vector3 Min, Vector3 Max)? Box = null);
+public sealed record ShipPart(string Id, string Type, string Label, string? Parent, Vector3 Position, Quaternion Rotation, Surface Surface = Surface.Solid, Interaction? Use = null, (Vector3 Min, Vector3 Max)? Box = null)
+{
+    /// <summary>The loose object this part belongs to. If that is replaced, this part goes with it.</summary>
+    public string? Prop { get; init; }
+}
+
+public enum Mount { Floor, Wall, Ceiling, Surface }
+
+/// <summary>A way to use an object, in its own coordinates.</summary>
+/// <param name="Facing">Null where it makes no difference, as for a light.</param>
+public sealed record PropUse(string Kind, Vector3 At, Vector3? Facing = null);
+
+/// <summary>
+/// A loose object that a game may swap for a better one. Its origin is the middle of its base, or where it touches wall or ceiling;
+/// its front looks along +Z.
+/// </summary>
+/// <param name="Type">What it is, not which style.</param>
+/// <param name="Size">The room it may fill, along its own axes.</param>
+/// <param name="On">The object or built-in part it stands on.</param>
+public sealed record ShipProp(string Id, string Type, string Label, Vector3 Position, Quaternion Rotation, Vector3 Size, Mount Mount, int Seed, IReadOnlyList<string> Tags, string? On, IReadOnlyList<PropUse> Uses)
+{
+    public Matrix4x4 Place => Matrix4x4.CreateFromQuaternion(Rotation) * Matrix4x4.CreateTranslation(Position);
+}
 
 public enum TrackPath { Position, Rotation, Scale, Fill }
 
@@ -53,6 +75,7 @@ public sealed class ShipStructure
 {
     public List<ShipPart> Parts { get; } = [];
     public List<Control> Controls { get; } = [];
+    public List<ShipProp> Props { get; } = [];
 
     public ShipPart this[string id] => Parts.First(p => p.Id == id);
 
@@ -62,6 +85,18 @@ public sealed class ShipStructure
         Parts.Add(part);
         return part;
     }
+
+    /// <param name="seed">Lets two objects of a kind differ, but stay the same every time.</param>
+    public ShipProp AddProp(string id, string type, string label, Vector3 position, Quaternion rotation, Vector3 size, Mount mount, ulong seed, string[] tags, string? on = null, params PropUse[] uses)
+    {
+        // Small enough for programs that read every number as a double.
+        var prop = new ShipProp(id, type, label, position, rotation, size, mount, (int)(seed & int.MaxValue), tags, on, uses);
+        Props.Add(prop);
+        return prop;
+    }
+
+    /// <summary>Says that the last part belongs to a loose object.</summary>
+    public void BelongsTo(string prop) => Parts[^1] = Parts[^1] with { Prop = prop };
 
     /// <summary>A control that turns a part around one of its own axes, by degrees.</summary>
     public void Turns(string id, string part, string label, Vector3 axis, float min, float max, float rest, float seconds, params Track[] also) =>

@@ -222,6 +222,7 @@ public sealed partial class MainWindow : Window
         var o = ExportOptions.For(ArcadeOption.IsChecked == true ? ExportPreset.Arcade : ExportPreset.Decorative);
         (RoomsBox.IsChecked, PartsBox.IsChecked, AnimationsBox.IsChecked, PlacesBox.IsChecked) = (o.Rooms, o.MovingParts, o.Animations, o.Interactions);
         (PhysicsBox.IsChecked, CollisionBox.IsChecked, LodsBox.IsChecked) = (o.Physics, o.Collision, o.Lods);
+        PropsBox.SelectedIndex = (int)(o.MovingParts ? PropExport.Separate : PropExport.Merged);
     }
 
     private async Task Export()
@@ -229,7 +230,7 @@ public sealed partial class MainWindow : Window
         var options = new ExportOptions
         {
             Rooms = RoomsBox.IsChecked == true, MovingParts = PartsBox.IsChecked == true, Animations = AnimationsBox.IsChecked == true, Interactions = PlacesBox.IsChecked == true, Physics = PhysicsBox.IsChecked == true,
-            Collision = CollisionBox.IsChecked == true, Lods = LodsBox.IsChecked == true, GodotCollision = GodotBox.IsChecked == true, SharedTexture = SharedBox.IsChecked == true,
+            Collision = CollisionBox.IsChecked == true, Lods = LodsBox.IsChecked == true, GodotCollision = GodotBox.IsChecked == true, SharedTexture = SharedBox.IsChecked == true, Props = (PropExport)PropsBox.SelectedIndex,
         };
         ExportButton.Flyout!.Hide();
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Choose a folder for the GLB files", SuggestedStartLocation = await StartFolder() });

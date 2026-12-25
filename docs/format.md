@@ -7,6 +7,7 @@ An export named `sloop` is these files. Options can leave some out.
 | `sloop.glb` | The ship from close by, with moving parts, clips and places to use things |
 | `sloop_lod1.glb`, `sloop_lod2.glb` | Coarser meshes under the same node names |
 | `sloop_collision.glb` | `walk`: triangles to walk on. `block_1`...: convex pieces for the outside |
+| `sloop_collision_props.glb` | The same floor in pieces: `walk` without loose objects, and one shape for each of them |
 | `sloop.ship.json` | Everything a game needs to know |
 
 Metres, right-handed, +Y up, bow towards +Z, port is +X. Y = 0 is the waterline and the origin is amidships.
@@ -22,6 +23,52 @@ Paddles and sweeps have the type `oar` too. A sweep hangs below the `rudder` par
 A cable ferry has the part `cable`, with `cable_bow` and `cable_stern` at its two ends. The rope is drawn 2.5 m past the ship. To reach the shores, a game hides that one and draws its own through the two ends.
 
 Materials are `ship` and `ship_cloth` (seen from both sides). Colours come from vertex colours times the shared texture.
+
+## Loose objects
+
+Chests, barrels, bedding and the like can be swapped for better models. The format is shared with other generators; `on` and `parts` are additions for ships. Each is a node `prop_<name>` below the root, without scale. Its `extras.prop` says what belongs there, and `props` in the JSON says the same, with `id`, `label`, `position` and `rotation`:
+
+    "prop": { "type": "chest", "size": [0.76, 0.43, 0.43], "mount": "floor", "tags": ["wood"], "seed": 1344564134 }
+
+- `type`: what it is, not which style.
+- `size`: the room it may fill in metres, along the node's own X, Y and Z. It is about the size of the object that is there now.
+- `mount`: `floor`, `wall`, `ceiling`, or `surface` for something that stands on something else. Then `on` names the object or built-in part below it.
+- The origin is the middle of the base; for `wall` and `ceiling` it is where the object touches. The front looks along +Z, +Y is up. A lantern hangs 5 cm below the roof, on its hook.
+- `tags`: material and purpose. `seed`: from 0 to 2147483647, the same for the same recipe.
+- `use`, if there is something to do, in the node's own coordinates. A replacement may move these places:
+
+  | `kind` | `at` | `facing` |
+  |---|---|---|
+  | `sit` | On the seat | Where the sitter looks |
+  | `sleep` | On the mattress, in the middle | Where the feet point |
+  | `open` | At the front of the lid | The side people come from |
+  | `fire` | In the stove. It is closed, so no flames are seen | To the aisle |
+  | `light` | In the window of a lantern | |
+
+- `connect`, the lower end of a chimney over a fire, is part of the shared format, but no ship has it yet: the stove has no pipe, and nothing above it goes through the deck.
+- `parts`, only in the JSON: parts that belong to the object, such as `chest_lid`. They are not below its node, and carry `prop` with its name, in the JSON and in their `extras.ship`. So do their `use_` nodes.
+
+| `type` | `mount` | Where |
+|---|---|---|
+| `chest` | floor | Sea chest in the cabin, whose lid is the part `chest_lid`. Rowers' chests, tagged `seat`: keep their height |
+| `bedding` | surface | On the bunks. The pillow is at the back |
+| `chart`, `book` | surface | On the chart table |
+| `stove` | surface | On the galley, with its pot |
+| `lantern` | ceiling, floor | In the cabin, and on a post at the stern |
+| `crate`, `barrel`, `sacks` | floor, surface | Cargo. Crates may be stacked |
+| `fish_crate`, `net_pile`, `lobster_pot`, `rope_coil` | floor, surface | Fishing gear. Fish crates may be stacked. `fish_crate` and `lobster_pot` are single ones |
+| `shield` | wall | Along the rail of longships |
+
+Not loose objects:
+- what the ship needs: helm, tiller, rudder, windlass, anchor, oars, paddles, pole, mast, rigging, cleats, ramps;
+- what is built in and follows the hull: bunks, chart table, galley, thwarts, cockpit benches, stairs, doors;
+- what is shaped to this one ship: awning, figurehead, pennant, the net drying over the rail.
+
+To swap one: take the mesh from its node and from its `parts`, remove its shape, and put the new model below the node. Do the same in the coarser files. `swap` in `godot/boat.gd` does it.
+
+For collision, use `collision.props` from the JSON instead of `collision.model`. It has `walk` without the objects, and a box for each object that stands in the way, under the object's name and in its place. The convex `block_n` pieces are only in `collision.model`. Bedding, lanterns, shields and what stands on tables have no collision.
+
+`--props slots`, or "Left out" in the app, leaves the objects out of the models and out of `walk`. The nodes stay, empty, and so do nodes and clips of lids and lanterns. The root's extras and the JSON then have `"slots": true`. `--props merged` makes them part of the hull's mesh again, as in exports from before there were loose objects. That saves a draw call for each, up to about 40 on a longship. A still ship (`--no-parts`) has them merged unless asked otherwise. If they are separate there, a lid is part of its chest. A wreck has no loose objects.
 
 ## Controls
 

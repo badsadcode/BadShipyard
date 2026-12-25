@@ -55,6 +55,7 @@ func _check(file: String) -> void:
 		_expect(absf(boat.player.get_animation(c.id).length - c.seconds) < 0.01, c.id + " has another length")
 		_expect(boat.player.get_animation(c.id).get_track_count() > 0, c.id + " moves nothing")
 	if boat.data.has("controls"): _controls(boat)
+	_props(boat)
 
 	sea.visible = not d.has("wreck")
 	sand.visible = d.has("wreck")
@@ -68,15 +69,51 @@ func _check(file: String) -> void:
 	await _shot(Vector3(0.8, 0.45, 0.72) * size * 1.35, Vector3(0, size * 0.22, 0), id + "_quarter")
 	if d.has("wreck"): await _wreck(boat, id)
 	elif boat.use_place("helm"): await _aboard(boat, id)
-	elif d.has("collision"):
+	elif d.has("collision") and boat.use_place("boarding_port"):
 		var stand := boat.use_place("boarding_port").global_position
 		await _shot(stand + Vector3(0, 1.62, -0.3), Vector3(0, stand.y + 0.8, size * 0.4), id + "_deck", 65)
 	if boat.data.levels.size() > 1 and id.begins_with("longship"):
 		for level in 3:
 			boat.show_level(level)
 			await _shot(Vector3(0.8, 0.35, 0.72) * size * 1.2, Vector3(0, size * 0.2, 0), "%s_lod%d" % [id, level])
+	if d.get("props", []).size() > 0: await _swap(boat, id)
 	boat.free()
 	checked += 1
+
+## Loose objects are where the json says, unscaled, and tell the same in the model.
+func _props(boat: Boat) -> void:
+	var with_mesh := 0
+	for p: Dictionary in boat.data.get("props", []):
+		var node := boat.model.find_child(p.id, true, false) as Node3D
+		if node == null: _expect(false, "no node " + p.id); continue
+		_expect(node.position.distance_to(Boat._vector(p.position)) < 0.001 and node.scale.is_equal_approx(Vector3.ONE), p.id + " is somewhere else")
+		var tells: Dictionary = node.get_meta("extras", {}).get("prop", {})
+		_expect(tells.get("type", "") == p.type and tells.get("mount", "") == p.mount and tells.get("size", []) == p.size, p.id + " lost what it is")
+		if node is MeshInstance3D: with_mesh += 1
+		for part: String in p.get("parts", []): _expect(boat.model.find_child(part, true, false) != null, "no part " + part)
+	print("  %d loose objects, %d with a mesh" % [boat.data.get("props", []).size(), with_mesh])
+
+## Every object gets a plain box of its size with a blue front. The old collision has to be gone.
+func _swap(boat: Boat, id: String) -> void:
+	for p: Dictionary in boat.data.props:
+		var size := Boat._vector(p.size)
+		var other := Node3D.new()
+		for part: Array in [[Vector3.ONE, Vector3.ZERO, Color.ORANGE_RED], [Vector3(0.8, 0.8, 0.1), Vector3(0, 0, 0.5), Color.DODGER_BLUE]]:
+			var box := MeshInstance3D.new()
+			box.mesh = BoxMesh.new()
+			box.mesh.size = size * part[0]
+			box.mesh.material = StandardMaterial3D.new()
+			box.mesh.material.albedo_color = part[2]
+			box.position = size * part[1] + (Vector3(0, 0, size.z / 2) if p.mount == "wall" else Vector3(0, size.y / 2 * (-1 if p.mount == "ceiling" else 1), 0))
+			other.add_child(box)
+		boat.swap(p.id, other)
+		if boat.walk: _expect(not boat.walk.has_node(NodePath(p.id)), p.id + " left its collision behind")
+		boat.show_level(0)
+		_expect(not boat.model.find_child(p.id, true, false) is MeshInstance3D or boat.model.find_child(p.id, true, false).mesh == null, p.id + " is still there")
+		_expect(other.get_child(0).mesh != null and other.is_visible_in_tree(), p.id + " has lost its replacement")
+	await _shot(Vector3(0.5, 0.75, -0.6) * boat.data.size.length, Vector3(0, boat.data.size.length * 0.05, 0), id + "_swapped", 45)
+	for k: Dictionary in boat.data.get("decks", []):
+		if k.id == "sole": await _shot(Vector3(0.1, k.height + 1.62, k.aft + 1.2), Vector3(0, k.height + 0.7, k.fore), id + "_swapped_cabin", 85)
 
 ## A wreck is one still object that lies in the sand and that nobody can walk through.
 func _wreck(boat: Boat, id: String) -> void:

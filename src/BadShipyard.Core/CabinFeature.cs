@@ -63,6 +63,46 @@ public sealed class CabinFeature(ShipDesign design) : Feature(design)
 
     private (Vector3 Min, Vector3 Max) Chest => (new(-0.36f, C.Sole, C.Front + 0.02f), new(0.36f, C.Sole + 0.3f, C.Front + 0.42f));
 
+    /// <summary>Mattress and blanket: middle and half of the width, from the board at the aisle to the hull.</summary>
+    private (float Middle, float Half) Mattress(float z0, float z1, int side, float y)
+    {
+        float far = MathF.Min(Form.Inside(z0, y + 0.1f), Form.Inside(z1, y + 0.1f)) - 0.02f, near = C.AisleHalf + 0.06f;
+        return ((near + far) / 2 * side, (far - near) / 2);
+    }
+
+    /// <summary>The middle of what stands on a locker.</summary>
+    private (float X, float Z) Worktop(float z0, float z1, int side) => (side * (C.AisleHalf + 0.36f), (z0 + z1) / 2 + 0.1f);
+    private static bool HasWorktop(float z0, float z1) => z1 - z0 >= 0.3f;
+
+    private void DescribeProps(ShipStructure ship)
+    {
+        ulong Seed(string id) => Rng.For(R.Seed, id).Next();
+        void Prop(string id, string type, string label, Vector3 at, float yaw, Vector3 size, Mount mount, string[] tags, string? on = null, params PropUse[] uses) =>
+            ship.AddProp(id, type, label, at, Geo.Turn(Vector3.UnitY, yaw), size, mount, Seed(id), tags, on, uses);
+
+        // The front of everything looks to where one stands.
+        Prop("prop_chest", "chest", "Sea chest", new(0, C.Sole, (Chest.Min.Z + Chest.Max.Z) / 2), 180, new(0.76f, 0.43f, 0.43f), Mount.Floor, ["wood"], null, new PropUse("open", new(0, 0.3f, 0.2f), Vector3.UnitZ));
+        foreach (var (id, z0, z1, side, height) in BuiltIns())
+        {
+            float y = C.Sole + height;
+            if (id.StartsWith("berth", StringComparison.Ordinal))
+            {
+                var (middle, half) = Mattress(z0, z1, side, y);
+                var size = new Vector3(half * 2 + 0.03f, 0.17f, z1 - z0 - 0.06f);
+                Prop(id == "berth_port" ? "prop_bedding_port" : "prop_bedding_starboard", "bedding", id == "berth_port" ? "Bedding, port" : "Bedding, starboard", new(middle, y, (z0 + z1) / 2 - 0.01f), 180, size, Mount.Surface, ["cloth"], id, new PropUse("sleep", new(0, 0.115f, 0), Vector3.UnitZ));
+                continue;
+            }
+            if (!HasWorktop(z0, z1)) continue;
+            var (x, z) = Worktop(z0, z1, side);
+            if (id == "galley") Prop("prop_stove", "stove", "Stove", new(x, y, z), side * -90, new(0.4f, 0.24f, 0.4f), Mount.Surface, ["metal"], id, new PropUse("fire", new(0, 0.035f, 0), Vector3.UnitZ));
+            else
+            {
+                Prop("prop_chart", "chart", "Chart", new(x - 0.02f, y, z - 0.015f), side * -90, new(0.63f, 0.01f, 0.44f), Mount.Surface, ["paper"], id);
+                Prop("prop_book", "book", "Logbook", new(x + 0.125f, y, z - 0.445f), side * -90, new(0.21f, 0.05f, 0.15f), Mount.Surface, ["paper"], id);
+            }
+        }
+    }
+
     private (Vector3 Min, Vector3 Max) Step(int i)
     {
         float top = C.CockpitSole - (i + 1) * C.Riser, z = C.Aft + C.Thick + i * C.Tread;
@@ -111,7 +151,9 @@ public sealed class CabinFeature(ShipDesign design) : Feature(design)
             var (type, label, verb) = id switch { "table" => ("table", "Chart table", "Read charts"), "galley" => ("galley", "Galley", "Cook"), "berth_port" => ("bed", "Bed, port", "Sleep"), _ => ("bed", "Bed, starboard", "Sleep") };
             ship.Add(id, type, label, new Vector3(x, y, (z0 + z1) / 2), use: new Interaction(new(side * 0.2f, C.Sole, z), new(x, y, (z0 + z1) / 2), verb));
         }
-        solids.Box(Chest.Min, Chest.Max + new Vector3(0, 0.12f, 0));
+        var chestTop = Chest.Max + new Vector3(0, 0.12f, 0);
+        solids.Loose(Chest.Min, chestTop, ("prop_chest", Chest.Min, chestTop));
+        DescribeProps(ship);
 
         float leaf = C.DoorHalf * 2 - 0.02f, tall = C.RoofTop - C.CockpitSole - 0.02f;
         ship.Add("cabin_door", "door", "Cabin door", new Vector3(C.DoorHalf - 0.01f, C.CockpitSole + 0.01f, C.Aft + 0.005f),
@@ -125,13 +167,19 @@ public sealed class CabinFeature(ShipDesign design) : Feature(design)
 
         ship.Add("chest_lid", "container", "Sea chest", new Vector3(0, Chest.Max.Y, Chest.Max.Z),
             use: new Interaction(new(0, C.Sole, C.Front - 0.4f), Chest.Max with { X = 0 }, "Open"), box: (new(-0.38f, 0, -0.42f), new(0.38f, 0.12f, 0)));
+        ship.BelongsTo("prop_chest");
         ship.Turns("chest", "chest_lid", "Sea chest", Vector3.UnitX, 0, 80, 0, 0.7f);
 
         float lamp = (C.HatchEnd + C.Front) / 2;
         ship.Add("cabin_lantern", "lantern", "Cabin lantern", new Vector3(C.Half - 0.17f, C.Roof - 0.05f, lamp), use: new Interaction(new(0.2f, C.Sole, lamp), new(C.Half - 0.17f, C.Roof - 0.25f, lamp), "Light"));
+        ship.BelongsTo("prop_cabin_lantern");
+        Vector3 lantern = new(0.2f, 0.31f, 0.2f);
+        ship.AddProp("prop_cabin_lantern", "lantern", "Cabin lantern", ship["cabin_lantern"].Position, Geo.Turn(Vector3.UnitY, -90), lantern, Mount.Ceiling, Rng.For(R.Seed, "prop_cabin_lantern").Next(), ["metal", "light"], null, new PropUse("light", new(0, -0.195f, 0)));
         var post = Form.Point(0, 1);
         ship.Add("stern_lantern", "lantern", "Stern lantern", new Vector3(post.X * 0.72f, post.Y + 0.62f, post.Z + 0.1f),
             use: new Interaction(new(CockpitHalf - 0.2f, C.CockpitSole + BenchHeight, C.CockpitAft + 0.3f), new(post.X * 0.72f, post.Y + 0.4f, post.Z), "Light"));
+        ship.BelongsTo("prop_stern_lantern");
+        ship.AddProp("prop_stern_lantern", "lantern", "Stern lantern", ship["stern_lantern"].Position - new Vector3(0, 0.62f, 0), Geo.Turn(Vector3.UnitY, 180), lantern with { Y = 0.62f }, Mount.Floor, Rng.For(R.Seed, "prop_stern_lantern").Next(), ["metal", "light", "post"], null, new PropUse("light", new(0, 0.425f, 0)));
     }
 
     private Cell[] CockpitSide() => [.. Between(C.CockpitAft, C.Aft, 3).Select(s => new Cell(s.A, s.B, C.CockpitSole, D.DeckY(s.A), C.CockpitSole, D.DeckY(s.B)))];
@@ -314,10 +362,11 @@ public sealed class CabinFeature(ShipDesign design) : Feature(design)
         foreach (var (id, z0, z1, side, height) in BuiltIns()) BuiltIn(b, detail, inside, id, z0, z1, side, C.Sole + height);
 
         var (chestMin, chestMax) = Chest;
-        b.With(Vector3.Lerp(Colors.Trim, Colors.Accent, 0.25f), Atlas.Timber).Box(chestMin, chestMax, false);
+        b.Begin("prop_chest").With(Vector3.Lerp(Colors.Trim, Colors.Accent, 0.25f), Atlas.Timber).Box(chestMin, chestMax, false);
         // Dark inside, seen when the lid is open.
         b.With(new Vector3(0.12f, 0.09f, 0.07f), Atlas.Plain).Quad(new(chestMin.X + 0.03f, chestMax.Y + 0.002f, chestMin.Z + 0.03f), new(chestMax.X - 0.03f, chestMax.Y + 0.002f, chestMin.Z + 0.03f),
             new(chestMax.X - 0.03f, chestMax.Y + 0.002f, chestMax.Z - 0.03f), new(chestMin.X + 0.03f, chestMax.Y + 0.002f, chestMax.Z - 0.03f), Vector3.UnitY);
+        b.End();
         var lid = parts["chest_lid"];
         lid.With(Vector3.Lerp(Colors.Trim, Colors.Accent, 0.25f) * 1.05f, Atlas.Timber).Loft([Curve(-0.375f), Curve(0.375f)]);
         lid.With(Iron, Atlas.Metal).Box(new(-0.04f, -0.05f, -0.425f), new(0.04f, 0.05f, -0.405f));
@@ -341,14 +390,15 @@ public sealed class CabinFeature(ShipDesign design) : Feature(design)
         b.Boarded(Between(z0, z1, n).Select(s => new Cell(s.A, s.B, C.AisleHalf - 0.02f, InWall(s.A, y), C.AisleHalf - 0.02f, InWall(s.B, y))), [], (z, w) => new(side * w, y, z), Vector3.UnitY);
         if (bed)
         {
-            float far = MathF.Min(Form.Inside(z0, y + 0.1f), Form.Inside(z1, y + 0.1f)) - 0.02f, near = C.AisleHalf + 0.06f, middle = (near + far) / 2 * side, half = (far - near) / 2;
-            b.With(Colors.Sail * 0.95f, Atlas.Cloth).Box(new(middle - half, y, z0 + 0.05f), new(middle + half, y + 0.09f, z1 - 0.05f), false);
+            var (middle, half) = Mattress(z0, z1, side, y);
+            b.Begin(side > 0 ? "prop_bedding_port" : "prop_bedding_starboard").With(Colors.Sail * 0.95f, Atlas.Cloth).Box(new(middle - half, y, z0 + 0.05f), new(middle + half, y + 0.09f, z1 - 0.05f), false);
             b.With(Vector3.Lerp(Colors.Accent, new(0.5f), 0.15f), Atlas.Cloth).Box(new(middle - half - 0.015f, y + 0.02f, z0 + 0.03f), new(middle + half + 0.01f, y + 0.115f, z1 - 0.62f), false);
             b.With(Vector3.One * 0.93f, Atlas.Cloth).Box(new(middle - half * 0.75f, y + 0.09f, z1 - 0.42f), new(middle + half * 0.75f, y + 0.17f, z1 - 0.12f), false);
+            b.End();
             b.With(Colors.Trim, Atlas.Timber).Beam(new(x, y + 0.05f, z0), new(x, y + 0.05f, z1), 0.04f, 0.12f, Vector3.UnitY);
             return;
         }
-        if (!detail.Close || z1 - z0 < 0.3f) return;
+        if (!detail.Close || !HasWorktop(z0, z1)) return;
         b.With(Colors.Trim, Atlas.Timber).Beam(new(x, y, z0), new(x, y, z1), 0.06f, 0.05f, Vector3.UnitY);
         int doors = Math.Max(1, Geo.Round((z1 - z0) / 0.5f));
         foreach (var (a, c) in Between(z0 + 0.05f, z1 - 0.05f, doors))
@@ -357,17 +407,18 @@ public sealed class CabinFeature(ShipDesign design) : Feature(design)
             b.With(Vector3.Lerp(inside, Colors.Trim, 0.45f), Atlas.Timber).Quad(new(face, C.Sole + 0.08f, a + 0.03f), new(face, y - 0.1f, a + 0.03f), new(face, y - 0.1f, c - 0.03f), new(face, C.Sole + 0.08f, c - 0.03f), toAisle);
             b.With(Palette.Brass, Atlas.Metal).Box(new(MathF.Min(face, face - side * 0.025f), y - 0.32f, c - 0.1f), new(MathF.Max(face, face - side * 0.025f), y - 0.29f, c - 0.07f));
         }
-        float work = (z0 + z1) / 2 + 0.1f, back = side * (C.AisleHalf + 0.36f);
+        var (back, work) = Worktop(z0, z1, side);
         if (id == "galley")
         {
-            b.With(Iron, Atlas.Metal).Box(new(back - 0.2f, y, work - 0.2f), new(back + 0.2f, y + 0.07f, work + 0.2f), false);
+            b.Begin("prop_stove").With(Iron, Atlas.Metal).Box(new(back - 0.2f, y, work - 0.2f), new(back + 0.2f, y + 0.07f, work + 0.2f), false);
             b.With(Iron * 1.2f, Atlas.Metal).Tube([new(back, y + 0.07f, work), new(back, y + 0.13f, work), new(back, y + 0.24f, work)], k => k == 0 ? 0.09f : k == 1 ? 0.13f : 0.12f, detail.Round);
         }
         else
         {
-            b.With(new Vector3(0.90f, 0.83f, 0.66f), Atlas.Cloth).Quad(new(back - 0.24f, y + 0.008f, work - 0.32f), new(back - 0.2f, y + 0.008f, work + 0.3f), new(back + 0.2f, y + 0.008f, work + 0.28f), new(back + 0.18f, y + 0.008f, work - 0.33f), Vector3.UnitY, 0.2f, 0.6f);
-            b.With(Colors.Accent, Atlas.Paint).Box(new(back + 0.05f, y, work - 0.55f), new(back + 0.2f, y + 0.05f, work - 0.34f), false);
+            b.Begin("prop_chart").With(new Vector3(0.90f, 0.83f, 0.66f), Atlas.Cloth).Quad(new(back - 0.24f, y + 0.008f, work - 0.32f), new(back - 0.2f, y + 0.008f, work + 0.3f), new(back + 0.2f, y + 0.008f, work + 0.28f), new(back + 0.18f, y + 0.008f, work - 0.33f), Vector3.UnitY, 0.2f, 0.6f);
+            b.Begin("prop_book").With(Colors.Accent, Atlas.Paint).Box(new(back + 0.05f, y, work - 0.55f), new(back + 0.2f, y + 0.05f, work - 0.34f), false);
         }
+        b.End();
     }
 
     /// <summary>Hangs from its pivot, or stands on a post of the given height below it.</summary>
