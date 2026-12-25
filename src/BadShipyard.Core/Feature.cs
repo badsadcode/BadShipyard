@@ -28,17 +28,23 @@ public abstract class Feature(ShipDesign design)
 
     public static IReadOnlyList<Feature> For(ShipDesign d)
     {
-        if (d.IsWreck) return [new WreckFeature(d)];
-        var list = new List<Feature> { new HullFeature(d), new DeckFeature(d) };
+        bool raft = d.R.Hull == HullKind.Raft;
+        if (d.IsWreck) return [raft ? new RaftFeature(d) : new WreckFeature(d)];
+        var list = new List<Feature> { raft ? new RaftFeature(d) : new HullFeature(d), new DeckFeature(d) };
         if (d.Cabin is not null) list.Add(new CabinFeature(d));
         if (d.R.Rig == Rig.Square) list.Add(new SquareRig(d));
         if (d.R.Rig == Rig.Gaff) list.Add(new GaffRig(d));
         if (d.R.Steering == Steering.SteeringOar) list.Add(new SteeringOarFeature(d));
+        else if (d.R.Steering == Steering.Sweep) list.Add(new SweepFeature(d));
         else if (d.R.Steering != Steering.None) list.Add(new RudderFeature(d));
         if (d.Cabin is null && (d.R.OarPairs > 0 || d.R.Shields)) list.Add(new OarFeature(d));
         if (!d.Form.HasTransom || d.R.Figurehead != Figurehead.None) list.Add(new StemheadFeature(d));
         if (d.R.Anchor) list.Add(new AnchorFeature(d));
         list.Add(new MooringFeature(d));
+        if (d.R.Ramps) list.Add(new RampFeature(d));
+        if (d.Cabin is null && d.R.Awning) list.Add(new AwningFeature(d));
+        // Last of the things on deck: it looks for room between them.
+        if (d.Cabin is null && d.R.Load != Load.None) list.Add(new LoadFeature(d));
         if (d.R.Wear > 0) list.Add(new WearFeature(d));
         return list;
     }

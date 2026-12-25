@@ -9,12 +9,14 @@ public sealed class OarFeature : Feature
 
     private const float Spacing = 0.96f;
     private readonly List<Station> _stations = [];
-    private readonly bool _chests;
+    private readonly bool _chests, _paddles;
 
     public OarFeature(ShipDesign design) : base(design)
     {
         var benches = DeckFeature.Thwarts(design);
-        if (benches.Count > 0)
+        _paddles = R.Paddles && benches.Count > 0;
+        if (_paddles) _stations.AddRange(benches.OrderBy(t => MathF.Abs(t.Z - design.MidZ)).Take(R.OarPairs).OrderBy(t => t.Z).Select((t, i) => new Station(i + 1, t.Z, t.Z + 0.3f)));
+        else if (benches.Count > 0)
         {
             // From the middle outwards; the last bench aft is for a passenger.
             var rowing = benches.Skip(benches.Count > 1 ? 1 : 0).OrderBy(t => MathF.Abs(t.Z - design.MidZ)).Take(R.OarPairs).OrderBy(t => t.Z).ToList();
@@ -29,8 +31,11 @@ public sealed class OarFeature : Feature
             float first = aft + (room - (pairs - 1) * Spacing) / 2;
             for (int i = 0; i < pairs; i++) _stations.Add(new Station(i + 1, first + i * Spacing, first + i * Spacing - 0.36f));
         }
-        if (_stations.Count < R.OarPairs) design.Notes.Add($"There is room for {_stations.Count} pairs of oars, not {R.OarPairs}.");
+        if (_stations.Count < R.OarPairs) design.Notes.Add(_paddles ? $"There are benches for {_stations.Count} people with paddles, not {R.OarPairs}." : $"There is room for {_stations.Count} pairs of oars, not {R.OarPairs}.");
     }
+
+    /// <summary>Oars come in pairs, paddles on one side after the other.</summary>
+    private IEnumerable<Station> At(int side) => _stations.Where(s => !_paddles || s.Index % 2 == 1 == side > 0);
 
     private static string Name(int side) => side > 0 ? "port" : "starboard";
 
@@ -38,11 +43,13 @@ public sealed class OarFeature : Feature
     private Vector3 Lock(Station s, int side)
     {
         float rail = Form.RailAt(s.Lock);
-        return new(side * (Form.HalfBreadth(s.Lock, rail) - Form.Wall / 2), rail + (_chests ? 0.09f : 0.07f), s.Lock);
+        return new(side * (Form.HalfBreadth(s.Lock, rail) - Form.Wall / 2), rail + (_paddles ? 0.045f : _chests ? 0.09f : 0.07f), s.Lock);
     }
 
     private (float Out, float In, float Lifted, float Dip) Oar(Vector3 pivot)
     {
+        // At rest a paddle lies across the boat; in the water it is held steeply.
+        if (_paddles) return (0.95f, Math.Clamp(MathF.Abs(pivot.X) * 2 - 0.02f, 0.45f, 0.85f), 0, 58);
         float reach = Math.Clamp((pivot.Y + 0.1f) / MathF.Sin(Geo.Radians(17)), 1.55f, 5), inboard = MathF.Min(reach * 0.36f, MathF.Abs(pivot.X) - 0.06f);
         float Down(float tip) => MathF.Asin(Math.Clamp((pivot.Y - tip) / reach, -1, 1)) * 180 / MathF.PI;
         return (reach, inboard, Down(0.16f), Down(-0.13f));
@@ -56,7 +63,7 @@ public sealed class OarFeature : Feature
         foreach (int side in new[] { 1, -1 })
         {
             var tracks = new List<Track>();
-            foreach (var s in _stations)
+            foreach (var s in At(side))
             {
                 var pivot = Lock(s, side);
                 var (reach, inboard, rest, dip) = Oar(pivot);
@@ -64,18 +71,18 @@ public sealed class OarFeature : Feature
                 string id = $"oar_{Name(side)}_{s.Index}";
                 float floor = D.FloorAt(s.Seat), x = _chests ? ChestX(s.Seat, floor) * side : 0;
                 var use = new Interaction(_chests ? new(MathF.Max(0, MathF.Abs(x) - 0.5f) * side, floor, s.Seat) : new(0, floor, s.Seat - 0.42f), new(x, SeatHeight(floor), s.Seat), "Row");
-                ship.Add(id, "oar", $"Oar {s.Index}, {Name(side)}", pivot, outward * Geo.Turn(Vector3.UnitZ, -rest), use: use);
+                ship.Add(id, "oar", _paddles ? $"Paddle {s.Index}" : $"Oar {s.Index}, {Name(side)}", pivot, outward * Geo.Turn(Vector3.UnitZ, -rest), use: use);
                 tracks.Add(ShipStructure.Sampled(id, TrackPath.Rotation, 16, t =>
                 {
                     var (sweep, down) = Stroke(t);
-                    var q = outward * Geo.Turn(Vector3.UnitY, -side * sweep) * Geo.Turn(Vector3.UnitZ, -Geo.Lerp(rest, dip, down));
+                    var q = _paddles ? Geo.Turn(Vector3.UnitX, -sweep * 0.9f) * outward * Geo.Turn(Vector3.UnitZ, -Geo.Lerp(rest, dip, down)) : outward * Geo.Turn(Vector3.UnitY, -side * sweep) * Geo.Turn(Vector3.UnitZ, -Geo.Lerp(rest, dip, down));
                     return new Vector4(q.X, q.Y, q.Z, q.W);
                 }));
                 if (!_chests) continue;
                 ship.Add($"seat_{Name(side)}_{s.Index}", "seat", $"Rower's chest {s.Index}, {Name(side)}", new Vector3(x, SeatHeight(floor), s.Seat), use: use with { Verb = "Sit" });
                 solids.Box(new(x - 0.3f, floor, s.Seat - 0.17f), new(x + 0.3f, SeatHeight(floor), s.Seat + 0.17f));
             }
-            if (tracks.Count > 0) ship.Controls.Add(new Control($"row_{Name(side)}", tracks[0].Part, $"Oars, {Name(side)}", "cycle", Vector3.UnitY, 0, 1, 0, "strokes", _chests ? 2.6f : 2, true, tracks));
+            if (tracks.Count > 0) ship.Controls.Add(new Control($"row_{Name(side)}", tracks[0].Part, $"{(_paddles ? "Paddles" : "Oars")}, {Name(side)}", "cycle", Vector3.UnitY, 0, 1, 0, "strokes", _chests ? 2.6f : 2, true, tracks));
         }
     }
 
@@ -93,22 +100,22 @@ public sealed class OarFeature : Feature
     {
         var b = parts.Hull;
         foreach (int side in new[] { 1, -1 })
-            foreach (var s in _stations)
+            foreach (var s in At(side))
             {
                 var pivot = Lock(s, side);
                 var (reach, inboard, _, _) = Oar(pivot);
                 var oar = parts[$"oar_{Name(side)}_{s.Index}"];
-                float r = 0.016f + reach * 0.003f, blade = reach * 0.24f;
+                float r = 0.016f + reach * 0.003f, blade = reach * (_paddles ? 0.42f : 0.24f);
                 oar.With(Colors.Spar, Atlas.Timber);
                 if (detail.Level < 2)
                 {
                     oar.Tube([new(-inboard, 0, 0), new(-inboard + 0.13f, 0, 0), new(-inboard + 0.16f, 0, 0), new(reach - blade, 0, 0)], k => k < 2 ? r * 0.7f : k == 2 ? r * 1.15f : r * 0.8f, detail.Close ? Math.Clamp(detail.Round - 2, 4, 6) : 3);
                     oar.With(Colors.Decorated ? Colors.Spar * 0.94f : Colors.Accent, Atlas.Paint);
-                    oar.Loft([Blade(reach - blade - 0.02f, r * 0.8f, r * 0.8f), Blade(reach - blade * 0.7f, 0.055f + reach * 0.008f, 0.014f), Blade(reach, 0.06f + reach * 0.01f, 0.008f)]);
+                    oar.Loft([Blade(reach - blade - 0.02f, r * 0.8f, r * 0.8f), Blade(reach - blade * 0.7f, (_paddles ? 0.085f : 0.055f) + reach * 0.008f, 0.014f), Blade(reach, (_paddles ? 0.07f : 0.06f) + reach * 0.01f, 0.008f)]);
                 }
                 else oar.Beam(new(-inboard, 0, 0), new(reach, 0, 0), r * 1.6f, r * 2.6f, Vector3.UnitY, false);
 
-                if (detail.Level > 1) continue;
+                if (detail.Level > 1 || _paddles) continue;
                 b.With(Colors.Trim, Atlas.Timber);
                 if (detail.Close)
                 {

@@ -6,6 +6,7 @@ namespace BadShipyard.Core;
 public sealed class Solids
 {
     private readonly List<Vector3> _corners = [];
+    private readonly List<(Vector3 Min, Vector3 Max)> _boxes = [];
 
     public IReadOnlyList<Vector3> Corners => _corners;
     public int TriangleCount => _corners.Count / 3;
@@ -22,8 +23,12 @@ public sealed class Solids
         if (Vector3.Cross(b - a, c - a).Length() > 1e-6f) _corners.AddRange([a, b, c]);
     }
 
+    /// <summary>Whether a box added before stands here.</summary>
+    public bool Occupied(Vector3 min, Vector3 max) => _boxes.Any(b => b.Min.X < max.X && b.Max.X > min.X && b.Min.Y < max.Y && b.Max.Y > min.Y && b.Min.Z < max.Z && b.Max.Z > min.Z);
+
     public void Box(Vector3 min, Vector3 max)
     {
+        _boxes.Add((min, max));
         Vector3 P(int x, int y, int z) => new(x == 0 ? min.X : max.X, y == 0 ? min.Y : max.Y, z == 0 ? min.Z : max.Z);
         Quad(P(0, 0, 0), P(1, 0, 0), P(1, 0, 1), P(0, 0, 1), -Vector3.UnitY);
         Quad(P(0, 1, 0), P(1, 1, 0), P(1, 1, 1), P(0, 1, 1), Vector3.UnitY);
@@ -61,7 +66,7 @@ public sealed class Solids
         {
             var points = new List<Vector3>();
             foreach (float t in new[] { k / (float)blocks, (k + 1f) / blocks })
-                foreach (float u in new[] { 0, 0.3f, 0.6f, 1 }) { var p = form.Point(t, u); points.Add(p); if (p.X > 0.001f) points.Add(Geo.Mirror(p)); }
+                foreach (float u in form.Corner > 0 ? new[] { 0, form.Corner, 1 } : [0, 0.3f, 0.6f, 1]) { var p = form.Point(t, u); points.Add(p); if (p.X > 0.001f) points.Add(Geo.Mirror(p)); }
             result.Add(Hull(points));
         }
         return result;

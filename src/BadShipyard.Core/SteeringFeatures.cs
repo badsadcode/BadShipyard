@@ -27,9 +27,9 @@ public sealed class RudderFeature(ShipDesign design) : Feature(design)
             ship.Turns("steer", "helm", "Helm", Vector3.UnitZ, -MaxWheel, MaxWheel, 0, 3.2f, ship.Turning("rudder", Vector3.UnitY, -MaxAngle, MaxAngle, 0));
             return;
         }
-        float seat = Head.Z + TillerLength + 0.25f;
+        float seat = MathF.Max(Head.Z + TillerLength + 0.25f, D.Decks.Min(d => d.Z0) + 0.3f);
         var at = Vector3.Transform(new Vector3(0, Tall - 0.03f, 0), Matrix4x4.CreateFromQuaternion(ship["rudder"].Rotation) * Matrix4x4.CreateTranslation(Foot));
-        ship.Add("tiller", "tiller", "Tiller", new Vector3(0, Tall - 0.03f, 0), Quaternion.Inverse(ship["rudder"].Rotation), "rudder", use: new Interaction(new(D.Cabin is null ? 0 : 0.2f, FloorNear(seat), MathF.Max(seat, D.Decks[0].Z0 + 0.3f)), at + new Vector3(0, 0, TillerLength), "Steer"));
+        ship.Add("tiller", "tiller", "Tiller", new Vector3(0, Tall - 0.03f, 0), Quaternion.Inverse(ship["rudder"].Rotation), "rudder", use: new Interaction(new(D.Cabin is null ? 0 : 0.2f, FloorNear(seat), seat), at + new Vector3(0, 0, TillerLength), "Steer"));
         ship.Turns("steer", "rudder", "Tiller", Vector3.UnitY, -MaxAngle, MaxAngle, 0, 1.6f);
         ship.UsedAt("tiller");
     }

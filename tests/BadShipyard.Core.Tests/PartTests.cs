@@ -32,13 +32,19 @@ public class PartTests
     [InlineData("sailing-dinghy", "steer sail_raise sail_swing jib_raise anchor_drop")]
     [InlineData("longship", "steer sail_raise sail_swing row_port row_starboard anchor_drop")]
     [InlineData("sloop", "steer sail_raise sail_swing jib_raise door hatch chest anchor_drop")]
+    [InlineData("raft", "steer scull")]
+    [InlineData("canoe", "row_port row_starboard")]
+    [InlineData("gondola", "steer scull")]
+    [InlineData("fishing-boat", "steer sail_raise sail_swing jib_raise anchor_drop")]
+    [InlineData("ferry", "ramp_bow ramp_stern row_port row_starboard")]
+    [InlineData("barge", "steer anchor_drop")]
     public void Ships_have_the_moving_parts_they_need(string preset, string controls) =>
         Assert.Superset(controls.Split(' ').ToHashSet(), Ships.Of(preset).Structure.Controls.Select(c => c.Id).ToHashSet());
 
     [Fact]
     public void Turning_the_helm_to_starboard_turns_the_rudder_blade_to_starboard()
     {
-        foreach (string preset in new[] { "sailing-dinghy", "longship", "sloop" })
+        foreach (string preset in new[] { "sailing-dinghy", "longship", "sloop", "raft", "gondola", "fishing-boat", "barge" })
         {
             var s = Ships.Of(preset).Structure;
             var pose = new Pose(s, new Dictionary<string, float> { ["steer"] = 1 });
@@ -56,5 +62,33 @@ public class PartTests
         var middle = (min + max) / 2;
         var way = Vector3.Transform(middle, new Pose(s, new Dictionary<string, float> { ["door"] = 1 })["cabin_door"]) - Vector3.Transform(middle, new Pose(s)["cabin_door"]);
         Assert.True(way.Z < -0.25f, $"The door opens into the cockpit, not {way}");
+    }
+
+    [Theory, InlineData("ramp_bow", 1), InlineData("ramp_stern", -1)]
+    public void Ramps_close_the_ends_and_fold_down_to_the_shore(string id, int sign)
+    {
+        var s = Ships.Of("ferry").Structure;
+        var tip = new Vector3(0, s[id].Box!.Value.Max.Y, 0);
+        Vector3 up = Vector3.Transform(tip, new Pose(s)[id]), down = Vector3.Transform(tip, new Pose(s, new Dictionary<string, float> { [id] = 1 })[id]);
+        Assert.True(up.Y > s[id].Position.Y + 0.8f, $"up {up}");
+        Assert.True((down.Z - s[id].Position.Z) * sign > 1 && down.Y < s[id].Position.Y, $"down {down}");
+    }
+
+    [Fact]
+    public void Paddles_and_sweeps_reach_the_water()
+    {
+        foreach (var (preset, part, control) in new[] { ("canoe", "row_port", "row_port"), ("raft", "sweep", "scull"), ("gondola", "sweep", "scull") })
+        {
+            var ship = Ships.Of(preset);
+            var s = ship.Structure;
+            var oar = s.Parts.First(p => p.Type == "oar" && (part == "sweep" || s.Controls.First(c => c.Id == control).Tracks.Any(t => t.Part == p.Id)));
+            var corners = ship.Lods[0].Meshes[oar.Id].Triangles().SelectMany(t => new[] { t.Item1, t.Item2, t.Item3 }).ToList();
+            float lowest = Enumerable.Range(0, 24).Min(i =>
+            {
+                var at = new Pose(s, new Dictionary<string, float> { [control] = i / 24f })[oar.Id];
+                return corners.Min(p => Vector3.Transform(p, at).Y);
+            });
+            Assert.True(lowest < -0.1f, $"{preset}: {lowest}");
+        }
     }
 }

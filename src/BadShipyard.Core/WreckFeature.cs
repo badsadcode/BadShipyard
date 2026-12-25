@@ -102,7 +102,8 @@ public sealed class WreckFeature : Feature
             Skin(b, detail, piece);
             Ribs(b, detail, piece);
             new HullFeature(D).Backbone(b, detail, piece.From, piece.To);
-            if (piece.From == 0 && Form.HasTransom) Stern(b, detail);
+            if (piece.From == 0 && Form.HasTransom) End(b, detail, 0);
+            if (piece.To == 1 && Form.HasFlatBow) End(b, detail, 1);
             var head = new StemheadFeature(D);
             if (piece.To == 1) head.BuildHead(b, detail, true);
             if (piece.From == 0) head.BuildHead(b, detail, false);
@@ -117,13 +118,15 @@ public sealed class WreckFeature : Feature
     }
 
     /// <summary>Weed as high as the tide comes, and sand at the foot.</summary>
-    private Vector3 Settle(Vector3 at, Vector3 color)
+    internal static Vector3 Settled(ShipRecipe r, ulong weeds, Vector3 at, Vector3 color)
     {
-        float patch = Noise.Value(at.Z * 1.3f + at.X, at.Y * 2 + at.X * 1.1f, _weed), tide = 0.1f + 0.10f * R.Length * patch * patch;
-        float weed = Geo.Smooth(1 - (at.Y - tide * 0.5f) / MathF.Max(0.15f, tide)) * (0.25f + 0.5f * R.Wear);
+        float patch = Noise.Value(at.Z * 1.3f + at.X, at.Y * 2 + at.X * 1.1f, weeds), tide = 0.1f + 0.10f * r.Length * patch * patch;
+        float weed = Geo.Smooth(1 - (at.Y - tide * 0.5f) / MathF.Max(0.15f, tide)) * (0.25f + 0.5f * r.Wear);
         color = Vector3.Lerp(color, new Vector3(0.30f, 0.36f, 0.17f) * (0.6f + 0.7f * patch), weed);
         return Vector3.Lerp(color, new Vector3(0.80f, 0.70f, 0.52f), Geo.Smooth(1 - at.Y / 0.1f) * 0.5f);
     }
+
+    private Vector3 Settle(Vector3 at, Vector3 color) => Settled(R, _weed, at, color);
 
     private static Vector3 Side(Vector3 v, int side) => v with { X = v.X * side };
 
@@ -236,15 +239,16 @@ public sealed class WreckFeature : Feature
         }
     }
 
-    private void Stern(MeshBuilder b, Detail detail)
+    /// <summary>What is left of a flat stern (0) or bow (1).</summary>
+    private void End(MeshBuilder b, Detail detail, int t)
     {
         var edges = Form.StrakeEdges(R.Strakes);
-        var rng = Rng.For(R.Seed, "wreck stern");
+        var rng = Rng.For(R.Seed, t == 0 ? "wreck stern" : "wreck bow");
         for (int j = 0; j < R.Strakes; j++)
         {
             bool lost = rng.Chance(Loss(0.5f, edges[j]) * 1.2f), snapped = rng.Chance(0.25f);
             float reach = snapped ? rng.Range(-0.5f, 0.6f) : 1, slant = snapped ? rng.Range(0.05f, 0.2f) : 0, tone = 1 + rng.Signed() * 0.14f;
-            Vector3 low = Form.Point(0, edges[j]), high = Form.Point(0, edges[j + 1]), ahead = new(0, 0, Plank * 1.5f);
+            Vector3 low = Form.Point(t, edges[j]), high = Form.Point(t, edges[j + 1]), ahead = new(0, 0, Plank * (t == 0 ? 1.5f : -1.5f));
             if (lost || high.X < 0.03f) continue;
             Vector3[] Ring(float x, float skew) => [low with { X = low.X * x }, high with { X = high.X * (x - skew) }, high with { X = high.X * (x - skew), Z = high.Z + ahead.Z }, low with { X = low.X * x, Z = low.Z + ahead.Z }];
             b.With(D.Aged(high.Y < 0.09f ? Colors.Below : Colors.Hull, high.Y) * tone, Atlas.Timber);
@@ -355,7 +359,7 @@ public sealed class WreckFeature : Feature
 
     private void Mast(PartMeshes parts, Detail detail)
     {
-        RigFeature? rig = R.Rig switch { Rig.Square => new SquareRig(D), Rig.Gaff => new GaffRig(D), _ => null };
+        var rig = RigFeature.Of(D);
         if (rig is null) return;
         var rng = Rng.For(R.Seed, "wreck mast");
         var (z, top, _, r) = rig.Pole;

@@ -8,6 +8,8 @@ public abstract class RigFeature(ShipDesign design) : Feature(design)
     /// <summary>Lowest height of anything that swings over people's heads.</summary>
     protected const float OverHeads = 1.95f;
 
+    public static RigFeature? Of(ShipDesign d) => d.R.Rig switch { Rig.Square => new SquareRig(d), Rig.Gaff => new GaffRig(d), _ => null };
+
     protected abstract float MastZ { get; }
     protected abstract float MastTop { get; }
     protected float MastRadius => 0.02f + 0.0085f * R.Length;

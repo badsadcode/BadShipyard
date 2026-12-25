@@ -43,6 +43,9 @@ public sealed class Hydrostatics
         var form = design.Form;
         var r = design.R;
         float low = -r.Draft, aft = -r.Length / 2 - 0.1f, fore = r.Length / 2 + 0.1f, dz = (fore - aft) / Slices, dy = r.Draft / Layers;
+        // Round logs leave gaps between them.
+        bool logs = r.Hull == HullKind.Raft;
+        float solid = logs ? 0.8f : 1;
         var volume = new float[Slices];
         var breadth = new float[Slices];
         var place = new float[Slices];
@@ -53,7 +56,7 @@ public sealed class Hydrostatics
             breadth[i] = form.HalfBreadth(z, 0);
             for (int k = 0; k < Layers; k++)
             {
-                float y = low + (k + 0.5f) * dy, area = 2 * form.HalfBreadth(z, y) * dy;
+                float y = low + (k + 0.5f) * dy, area = 2 * form.HalfBreadth(z, y) * dy * solid;
                 volume[i] += area * dz;
                 height[i] += area * dz * y;
             }
@@ -66,7 +69,7 @@ public sealed class Hydrostatics
         WaterlineLength = (last - first + 1) * dz;
         WaterlineBeam = breadth.Max() * 2;
 
-        float metacentre = CentreOfBuoyancy.Y + breadth.Sum(b => 2 * b * b * b / 3 * dz) / Displacement;
+        float metacentre = CentreOfBuoyancy.Y + breadth.Sum(b => 2 * b * b * b / 3 * dz * solid) / Displacement;
         // Planks and people sit around the middle of the hull; ballast or cargo brings a tender ship down to a safe height.
         float gravity = MathF.Min(-0.35f * r.Draft + 0.3f * r.Freeboard, metacentre - 0.45f);
         CentreOfGravity = new Vector3(0, gravity, centre);
@@ -80,7 +83,7 @@ public sealed class Hydrostatics
         {
             int from = first + (last + 1 - first) * k / count, to = first + (last + 1 - first) * (k + 1) / count;
             float v = 0, a = 0, vz = 0, ax = 0;
-            for (int i = from; i < to; i++) { v += volume[i] / 2; a += breadth[i] * dz; vz += volume[i] / 2 * place[i]; ax += breadth[i] * breadth[i] / 2 * dz; }
+            for (int i = from; i < to; i++) { v += volume[i] / 2; a += breadth[i] * dz * solid; vz += volume[i] / 2 * place[i]; ax += breadth[i] * breadth[i] / 2 * dz * solid; }
             if (v < 1e-5f) continue;
             float depth = v / a, z = vz / v;
             foreach (int side in new[] { 1, -1 })
@@ -94,7 +97,7 @@ public sealed class Hydrostatics
         CutOut = [.. CutOutHeights.Select(y => Enumerable.Range(0, 33).Select(i =>
         {
             float z = Geo.Lerp(CutOutAft, CutOutFore, i / 32f);
-            return MathF.Max(0, form.HalfBreadth(z, y) - form.Wall * 0.3f);
+            return logs ? 0 : MathF.Max(0, form.HalfBreadth(z, y) - form.Wall * 0.3f);
         }).ToArray())];
     }
 }

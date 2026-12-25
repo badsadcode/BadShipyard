@@ -15,7 +15,9 @@ Metres, right-handed, +Y up, bow towards +Z, port is +X. Y = 0 is the waterline 
 
 Every part is a node below the ship's root, with its pivot where it really turns. Its `extras.ship` has `id`, `type` and `label`. A node `use_<id>` stands where a person stands to use the part, facing it along +Z, with `verb` in its extras.
 
-Types: hull, boarding, bed, table, galley, door, hatch, container, lantern, flag, boom, yard, gaff, sail, rudder, helm, tiller, oar, seat, anchor, rope, capstan, mooring.
+Types: hull, boarding, bed, table, galley, door, hatch, container, lantern, flag, boom, yard, gaff, sail, rudder, helm, tiller, oar, seat, anchor, rope, capstan, mooring, ramp, awning.
+
+Paddles and sweeps have the type `oar` too. A sweep hangs below the `rudder` part, which is then the swivel it turns on.
 
 Materials are `ship` and `ship_cloth` (seen from both sides). Colours come from vertex colours times the shared texture.
 
@@ -25,7 +27,8 @@ Materials are `ship` and `ship_cloth` (seen from both sides). Colours come from 
 
     time = (value - min) / (max - min) * seconds
 
-- `kind`: `turn` in degrees, `slide` in metres, `stretch` and `fill` from 0 to 1. `row_port` and `row_starboard` have `loop` true: play them.
+- `kind`: `turn` in degrees, `slide` in metres, `stretch` and `fill` from 0 to 1. `row_port`, `row_starboard` and `scull` have `loop` true: play them.
+- `ramp_bow` and `ramp_stern` fold down in degrees. The ramps are not part of the collision file: give them their own body in a game that lets things drive over them.
 - `rest` is the value the ship is exported with.
 - `moves` lists all nodes that follow. `usedAt` is the part where a person works it.
 - Positive `steer` turns the ship to starboard.
@@ -40,7 +43,7 @@ Materials are `ship` and `ship_cloth` (seen from both sides). Colours come from 
 
 These add up to the weight at the waterline, so the ship floats level at Y = 0. Damping is up to the game.
 
-`waterCutOut` says how wide the inside is: `halfWidths[height][station]`, stations evenly spaced from `aft` to `fore`. Do not draw water closer to the middle than that and the hull stays dry.
+`waterCutOut` says how wide the inside is: `halfWidths[height][station]`, stations evenly spaced from `aft` to `fore`. Do not draw water closer to the middle than that and the hull stays dry. For a raft all widths are 0, because water may stand between its logs.
 
 ## Wrecks
 

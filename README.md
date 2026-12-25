@@ -4,7 +4,7 @@ Generates boats for games: a hull you can shape, decks and a cabin you can walk 
 
 The same recipe and seed always give the same ship.
 
-![Five kinds of ship from one hull, and the sloop in low poly](docs/images/fleet.png)
+![Eleven kinds of boats and ships](docs/images/fleet.png)
 
 ![The same ships with wear at 0, 0.5 and 1](docs/images/wear.png)
 
@@ -52,11 +52,17 @@ Seed 1, from `badshipyard stats`. The budget is a setting, and the closest level
 
 | Ship | Budget | Triangles near / middle / far | Draw calls | Collision triangles |
 |---|---|---|---|---|
-| Rowboat | 5000 | 3373 / 639 / 269 | 5 | 246 |
-| Sailing dinghy | 6000 | 5296 / 959 / 397 | 10 | 258 |
-| Longship | 16000 | 11906 / 3072 / 944 | 26 | 464 |
-| Knarr | 13000 | 8336 / 1546 / 610 | 12 | 296 |
-| Sloop | 14000 | 7796 / 1809 / 623 | 16 | 624 |
+| Rowboat | 5000 | 3373 / 639 / 277 | 5 | 246 |
+| Sailing dinghy | 6000 | 5296 / 959 / 405 | 10 | 258 |
+| Longship | 16000 | 11906 / 3072 / 960 | 26 | 464 |
+| Knarr | 13000 | 8336 / 1546 / 626 | 12 | 296 |
+| Sloop | 14000 | 7796 / 1809 / 631 | 16 | 624 |
+| Log raft | 7000 | 3340 / 476 / 162 | 2 | 92 |
+| Dugout canoe | 4000 | 2300 / 768 / 296 | 4 | 236 |
+| Gondola | 8000 | 3534 / 970 / 332 | 2 | 260 |
+| Fishing boat | 10000 | 7815 / 1264 / 443 | 10 | 318 |
+| Ferry | 8000 | 4250 / 966 / 422 | 8 | 308 |
+| Cargo barge | 12000 | 5068 / 1114 / 492 | 5 | 328 |
 
 Wrecks stay within the same budgets and need one or two draw calls.
 
@@ -71,7 +77,7 @@ Every ship uses the same 1024 pixel texture and at most two materials.
 | `src/BadShipyard.App`, `src/BadShipyard.Cli` | The two programs |
 | `tests` | Closed hulls, reachable decks, headroom, moving parts, floating, files |
 | `godot` | Loads exported ships in Godot, floats them and walks into the cabin |
-| `docs` | [The file format](docs/format.md) and [what could come next](docs/next.md) |
+| `docs` | [The file format](docs/format.md), [the fleet we want](docs/fleet.md) and [what could come next](docs/next.md) |
 
 ## Check it in Godot
 

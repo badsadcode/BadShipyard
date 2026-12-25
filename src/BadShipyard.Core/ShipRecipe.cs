@@ -4,11 +4,15 @@ using System.Text.Json.Serialization;
 
 namespace BadShipyard.Core;
 
-/// <summary>What is above the bottom boards: nothing, or a deck with a cabin under it.</summary>
-public enum Layout { Open, Cabin }
+/// <summary>How the body is made: planks on round frames, a flat bottom with hard corners, one hollowed trunk, or logs tied together.</summary>
+public enum HullKind { Round, FlatBottom, Dugout, Raft }
+/// <summary>What is above the bottom boards: nothing, a deck with a cabin under it, or one level deck from end to end.</summary>
+public enum Layout { Open, Cabin, Flat }
 public enum Rig { None, Square, Gaff }
-public enum Steering { None, Tiller, Wheel, SteeringOar }
-public enum Figurehead { BySeed, None, Curl, Dragon }
+public enum Steering { None, Tiller, Wheel, SteeringOar, Sweep }
+public enum Figurehead { BySeed, None, Curl, Dragon, Ferro }
+/// <summary>Things that stand on the floor.</summary>
+public enum Load { None, Cargo, Fishing }
 public enum SailPattern { BySeed, Plain, Stripes, Halves }
 /// <summary>Not a ship to sail but one still object: whole and on its side, in two parts, or little more than ribs.</summary>
 public enum Wreck { None, Stranded, Broken, Skeleton }
@@ -24,6 +28,7 @@ public sealed record ShipRecipe
     public float Variation { get; init; } = 0.5f;
 
     // Hull
+    public HullKind Hull { get; init; }
     public float Length { get; init; } = 4.4f;
     public float Beam { get; init; } = 1.55f;
     /// <summary>Depth of the hull body under water, without the keel.</summary>
@@ -40,6 +45,8 @@ public sealed record ShipRecipe
     public float SternRake { get; init; } = 0.18f;
     /// <summary>Width of a flat stern as a share of the beam; 0 gives a stern as sharp as the bow.</summary>
     public float Transom { get; init; } = 0.68f;
+    /// <summary>Width of a flat bow, like <see cref="Transom"/>.</summary>
+    public float BowWidth { get; init; }
     public float Fullness { get; init; } = 0.45f;
     public float Bilge { get; init; } = 0.45f;
     public float Deadrise { get; init; } = 0.25f;
@@ -56,12 +63,19 @@ public sealed record ShipRecipe
     /// <summary>Length of the raised cabin roof as a share of the ship.</summary>
     public float CabinLength { get; init; } = 0.3f;
 
+    /// <summary>Flat ends that fold down, on a level deck.</summary>
+    public bool Ramps { get; init; }
+    public bool Awning { get; init; }
+    public Load Load { get; init; }
+
     // Rig and gear
     public Rig Rig { get; init; } = Rig.None;
     public float MastHeight { get; init; } = 1;
     public float SailSize { get; init; } = 1;
     public float SailBelly { get; init; } = 0.5f;
     public int OarPairs { get; init; } = 1;
+    /// <summary>Paddles held in the hands, one for each bench. <see cref="OarPairs"/> then counts the people.</summary>
+    public bool Paddles { get; init; }
     public Steering Steering { get; init; } = Steering.None;
     public bool Anchor { get; init; } = true;
     public bool Shields { get; init; }

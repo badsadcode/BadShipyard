@@ -14,6 +14,7 @@ public sealed class StemheadFeature(ShipDesign design) : Feature(design)
     internal void BuildHead(MeshBuilder b, Detail detail, bool bow)
     {
         if (R.Figurehead == Figurehead.None || !bow && Form.HasTransom) return;
+        if (R.Figurehead == Figurehead.Ferro) { if (bow) Ferro(b, detail); return; }
         if (bow && R.Figurehead == Figurehead.Dragon) Dragon(b, detail); else Curl(b, detail, bow);
     }
 
@@ -45,6 +46,29 @@ public sealed class StemheadFeature(ShipDesign design) : Feature(design)
         var side = Vector3.UnitX * width / 2 * scale;
         Vector3 low = p.At - p.Out * inner * scale, high = p.At + p.Out * outer * scale;
         return [low - side, low + side, high + side * 0.75f, high - side * 0.75f];
+    }
+
+    /// <summary>The iron at the bow of a gondola: a tall blade with a rounded head and six teeth that point ahead.</summary>
+    private void Ferro(MeshBuilder b, Detail detail)
+    {
+        float s = R.Length * 0.078f;
+        var foot = Form.Point(1, 1);
+        var steel = Vector3.Lerp(new(0.62f, 0.65f, 0.68f), Stain.Rust, R.Wear * 0.8f);
+        // Below the rail it follows the stem.
+        float Stem(float y) => y >= 0 ? 0 : Form.StemZ(foot.Y + y * s) - foot.Z + HullFeature.StemDepth(R) * 0.75f * MathF.Min(1, -y * 3);
+        Vector3 P(float y, float z) => foot + new Vector3(0, y * s, z * s + Stem(y));
+        float thick = 0.012f + s * 0.02f;
+        Vector3[] Ring(float y, float back, float front) => [P(y, back) - Vector3.UnitX * thick, P(y, back) + Vector3.UnitX * thick, P(y, front) + Vector3.UnitX * thick, P(y, front) - Vector3.UnitX * thick];
+        b.With(steel, Atlas.Paint);
+        b.Loft(detail.Level > 1 ? [Ring(-0.75f, -0.12f, 0.12f), Ring(0.95f, -0.1f, 0.42f)]
+            : [Ring(-0.95f, -0.12f, 0.04f), Ring(-0.6f, -0.12f, 0.07f), Ring(-0.3f, -0.12f, 0.1f), Ring(0, -0.12f, 0.13f), Ring(0.42f, -0.1f, 0.13f), Ring(0.55f, -0.12f, 0.3f), Ring(0.78f, -0.14f, 0.5f), Ring(0.97f, -0.02f, 0.44f), Ring(1.04f, 0.1f, 0.3f)]);
+        if (detail.Level > 1) return;
+        for (int i = 0; i < 6; i++)
+        {
+            float y = 0.36f - i * 0.105f, root = 0.08f;
+            b.Loft([Ring2(y, root), Ring2(y, 0.4f)]);
+            Vector3[] Ring2(float at, float z) => [P(at - 0.036f, z) - Vector3.UnitX * thick, P(at - 0.036f, z) + Vector3.UnitX * thick, P(at + 0.036f, z) + Vector3.UnitX * thick, P(at + 0.036f, z) - Vector3.UnitX * thick];
+        }
     }
 
     private void Curl(MeshBuilder b, Detail detail, bool bow)

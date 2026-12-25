@@ -16,9 +16,9 @@ public static class ShipParameters
     public static readonly NumberParameter[] Numbers =
     [
         new("length", "Length", "Size", "From stem to stern at the rail, in metres", 3, 30, 0.1f, r => r.Length, (r, v) => r with { Length = v }),
-        new("beam", "Width", "Size", "At the widest place, in metres", 1, 8, 0.05f, r => r.Beam, (r, v) => r with { Beam = v }),
+        new("beam", "Width", "Size", "At the widest place, in metres", 0.6f, 8, 0.05f, r => r.Beam, (r, v) => r with { Beam = v }),
         new("draft", "Depth in water", "Size", "Of the hull body below the waterline", 0.12f, 2.5f, 0.01f, r => r.Draft, (r, v) => r with { Draft = v }),
-        new("freeboard", "Height of side", "Size", "From the water to the rail, amidships", 0.25f, 3, 0.01f, r => r.Freeboard, (r, v) => r with { Freeboard = v }),
+        new("freeboard", "Height of side", "Size", "From the water to the rail, amidships", 0.12f, 3, 0.01f, r => r.Freeboard, (r, v) => r with { Freeboard = v }),
         new("keel", "Keel", "Size", "How far the keel reaches below the hull", 0.03f, 1.2f, 0.01f, r => r.Keel, (r, v) => r with { Keel = v }),
 
         new("sheerBow", "Rise at bow", "Ends", "How much higher the rail is at the bow", 0, 2.5f, 0.01f, r => r.SheerBow, (r, v) => r with { SheerBow = v }),
@@ -27,6 +27,7 @@ public static class ShipParameters
         new("bowCurve", "Bow curve", "Ends", "1 is a straight stem, 2 and more a round one", 1, 3, 0.05f, r => r.BowCurve, (r, v) => r with { BowCurve = v }),
         new("sternRake", "Stern rake", "Ends", "How far the stern reaches behind its foot", 0, 5, 0.05f, r => r.SternRake, (r, v) => r with { SternRake = v }),
         new("transom", "Flat stern", "Ends", "Width of a flat stern; 0 gives a pointed one", 0, 0.95f, 0.01f, r => r.Transom, (r, v) => r with { Transom = v }, null, false),
+        new("bowWidth", "Flat bow", "Ends", "Width of a flat bow; 0 gives a pointed one", 0, 0.95f, 0.01f, r => r.BowWidth, (r, v) => r with { BowWidth = v }, null, false),
         new("rockerBow", "Forefoot rise", "Ends", "How much the bottom rises towards the bow", 0, 1.1f, 0.01f, r => r.RockerBow, (r, v) => r with { RockerBow = v }),
         new("rockerStern", "Stern rise", "Ends", "How much the bottom rises towards the stern", 0, 1.1f, 0.01f, r => r.RockerStern, (r, v) => r with { RockerStern = v }),
 
@@ -36,11 +37,11 @@ public static class ShipParameters
         new("flare", "Flare", "Section", "Sides that lean outwards", 0, 1, 0.01f, r => r.Flare, (r, v) => r with { Flare = v }),
         new("strakes", "Planks per side", "Section", "Rows of planks from keel to rail", 4, 16, 1, r => r.Strakes, (r, v) => r with { Strakes = Geo.Round(v) }),
 
-        new("thwarts", "Benches", "On board", "Across an open boat", 0, 6, 1, r => r.Thwarts, (r, v) => r with { Thwarts = Geo.Round(v) }, r => r.Layout == Layout.Open),
-        new("bulwark", "Bulwark", "On board", "Height of the side above the deck", 0.15f, 1.1f, 0.01f, r => r.Bulwark, (r, v) => r with { Bulwark = v }, r => r.Layout == Layout.Cabin),
+        new("thwarts", "Benches", "On board", "Across an open boat", 0, 6, 1, r => r.Thwarts, (r, v) => r with { Thwarts = Geo.Round(v) }, r => r.Layout == Layout.Open && r.Hull != HullKind.Raft),
+        new("bulwark", "Bulwark", "On board", "Height of the side above the deck", 0.15f, 1.1f, 0.01f, r => r.Bulwark, (r, v) => r with { Bulwark = v }, r => r.Layout != Layout.Open),
         new("headroom", "Headroom", "On board", "Standing height in the cabin", 1.9f, 2.6f, 0.01f, r => r.Headroom, (r, v) => r with { Headroom = v }, r => r.Layout == Layout.Cabin),
         new("cabinLength", "Cabin length", "On board", "Of the raised roof, as a share of the ship", 0.22f, 0.42f, 0.01f, r => r.CabinLength, (r, v) => r with { CabinLength = v }, r => r.Layout == Layout.Cabin),
-        new("oarPairs", "Pairs of oars", "On board", "Limited by the room along the side", 0, 16, 1, r => r.OarPairs, (r, v) => r with { OarPairs = Geo.Round(v) }, r => r.Layout == Layout.Open),
+        new("oarPairs", "Pairs of oars", "On board", "Or people with paddles. Limited by the room on board", 0, 16, 1, r => r.OarPairs, (r, v) => r with { OarPairs = Geo.Round(v) }, r => r.Layout != Layout.Cabin && r.Hull != HullKind.Raft),
 
         new("mastHeight", "Mast", "Rig", "Taller or shorter than usual for this length", 0.6f, 1.4f, 0.01f, r => r.MastHeight, (r, v) => r with { MastHeight = v }, HasRig),
         new("sailSize", "Sail", "Rig", "Larger or smaller than usual for this mast", 0.6f, 1.2f, 0.01f, r => r.SailSize, (r, v) => r with { SailSize = v }, HasRig),
@@ -55,13 +56,18 @@ public static class ShipParameters
 
     public static readonly ChoiceParameter[] Choices =
     [
-        Choice("layout", "Layout", "Build", "An open boat, or a deck with a cabin below. A cabin needs about 10 metres", r => r.Layout, (r, v) => r with { Layout = v }),
+        Choice("hull", "Hull", "Build", "Planks on round frames, a flat bottom with hard corners, one hollowed trunk, or logs tied together", r => r.Hull, (r, v) => r with { Hull = v }),
+        Choice("layout", "Layout", "Build", "An open boat, a deck with a cabin below, or one level deck. A cabin needs about 10 metres", r => r.Layout, (r, v) => r with { Layout = v }),
         Choice("rig", "Rig", "Build", "Mast and sails", r => r.Rig, (r, v) => r with { Rig = v }),
         Choice("steering", "Steering", "Build", "What the helmsman holds", r => r.Steering, (r, v) => r with { Steering = v }),
+        Switch("paddles", "Paddles", "Build", "In the hands instead of oars on the rail. Needs benches", r => r.Paddles, (r, v) => r with { Paddles = v }, r => r.Layout == Layout.Open && r.Hull != HullKind.Raft),
+        Switch("ramps", "Ramps", "Build", "Flat ends that fold down to drive or walk on", r => r.Ramps, (r, v) => r with { Ramps = v }, r => r.Layout == Layout.Flat),
+        Switch("awning", "Awning", "Build", "A cloth roof on posts", r => r.Awning, (r, v) => r with { Awning = v }, r => r.Layout != Layout.Cabin),
+        Choice("load", "Load", "Build", "What stands on the floor, with a way left to walk", r => r.Load, (r, v) => r with { Load = v }, r => r.Layout != Layout.Cabin),
         Switch("clinker", "Lapped planks", "Build", "Clinker-built like Norse ships. Costs more triangles than flush planks", r => r.Clinker, (r, v) => r with { Clinker = v }),
         Switch("anchor", "Anchor", "Build", "Hangs at the bow", r => r.Anchor, (r, v) => r with { Anchor = v }),
         Switch("shields", "Shields", "Build", "Along the rail", r => r.Shields, (r, v) => r with { Shields = v }, r => r.Layout == Layout.Open),
-        Choice("figurehead", "Figurehead", "Build", "On a pointed stem", r => r.Figurehead, (r, v) => r with { Figurehead = v }),
+        Choice("figurehead", "Figurehead", "Build", "On a pointed stem. Ferro is the iron comb of a gondola", r => r.Figurehead, (r, v) => r with { Figurehead = v }),
         Choice("wreck", "Wreck", "Build", "Decoration for beaches and the sea floor: one still object that cannot float", r => r.Wreck, (r, v) => r with { Wreck = v }),
         Choice("look", "Style", "Look", "Stylized has painted planks and a normal map. Low poly has flat faces in plain colours", r => r.Look, (r, v) => r with { Look = v }),
         new("palette", "Colours", "Look", "A set of colours, or a different one with every seed", [("", "By seed"), .. Palette.All.Select(p => (p.Name, p.Name))], r => r.Palette, (r, v) => r with { Palette = v }),

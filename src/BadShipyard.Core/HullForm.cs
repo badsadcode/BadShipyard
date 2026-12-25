@@ -11,6 +11,8 @@ namespace BadShipyard.Core;
 public sealed class HullForm
 {
     private readonly ShipRecipe _r;
+    /// <summary>The girth where bottom and side of a flat-bottomed hull meet.</summary>
+    private const float Bend = 0.5f;
     private readonly float _half, _keelBow, _keelStern, _railBow, _railStern;
 
     public HullForm(ShipRecipe recipe)
@@ -25,6 +27,10 @@ public sealed class HullForm
     public float Wall { get; }
     public float Length => _r.Length;
     public bool HasTransom => _r.Transom > 0.05f;
+    public bool HasFlatBow => _r.BowWidth > 0.05f;
+    /// <summary>The girth of the hard corner between bottom and side, or 0 if the hull is round.</summary>
+    public float Corner => _r.Hull == HullKind.FlatBottom ? Bend : 0;
+    private bool Box => _r.Hull == HullKind.Raft;
 
     /// <summary>Height of the rail, the upper edge of the hull.</summary>
     public float RailY(float t)
@@ -40,7 +46,7 @@ public sealed class HullForm
         return -_r.Draft * (1 - (s > 0 ? _r.RockerBow : _r.RockerStern) * MathF.Pow(MathF.Abs(s), 2.8f));
     }
 
-    public float StemZ(float y) => _r.Length / 2 - _r.BowRake * MathF.Pow(1 - Geo.Clamp01((y - _keelBow) / (_railBow - _keelBow)), _r.BowCurve);
+    public float StemZ(float y) => _r.Length / 2 - _r.BowRake * MathF.Pow(1 - Geo.Clamp01((y - _keelBow) / (_railBow - _keelBow)), HasFlatBow ? 1 : _r.BowCurve);
 
     public float SternZ(float y)
     {
@@ -52,25 +58,44 @@ public sealed class HullForm
     private float Plan(float t)
     {
         float s = 2 * t - 1, n = 1.7f + 1.9f * _r.Fullness;
-        return 1 - (s < 0 ? 1 - _r.Transom : 1) * MathF.Pow(MathF.Abs(s), n);
+        if (Box) return 1;
+        return 1 - (s < 0 ? 1 - _r.Transom : 1 - _r.BowWidth) * MathF.Pow(MathF.Abs(s), n);
     }
 
     private (Vector2 P1, Vector2 P2) Section(float t)
     {
-        float s = 2 * t - 1, w = MathF.Pow(MathF.Abs(s), 2.2f) * (s < 0 ? 1 - 0.55f * _r.Transom : 1);
+        float s = 2 * t - 1, w = MathF.Pow(MathF.Abs(s), 2.2f) * (1 - 0.55f * (s < 0 ? _r.Transom : _r.BowWidth));
         float reach = 0.5f + 0.45f * _r.Bilge;
         var p1 = Vector2.Lerp(new(reach, _r.Deadrise * 0.55f * reach), new(0.2f, 0.32f), w);
         var p2 = Vector2.Lerp(new(1.02f - _r.Flare * 0.4f, 0.5f - 0.28f * _r.Bilge), new(0.58f - _r.Flare * 0.1f, 0.74f), w);
         return (p1, p2 with { Y = MathF.Max(p2.Y, p1.Y + 0.05f) });
     }
 
+    /// <summary>The hard corner as shares of the half width and of the height. It climbs towards a pointed end.</summary>
+    private Vector2 Chine(float t)
+    {
+        if (Box) return new(1, 0.001f);
+        float s = 2 * t - 1, w = MathF.Pow(MathF.Abs(s), 2.2f) * (1 - (s < 0 ? _r.Transom : _r.BowWidth));
+        return Vector2.Lerp(new(1 - _r.Flare * 0.3f, 0.012f + _r.Deadrise * 0.35f), new(0.72f, 0.36f), w);
+    }
+
+    private static float Bent(float corner, float u) => u < Bend ? corner * u / Bend : corner + (1 - corner) * (u - Bend) / (1 - Bend);
+
+    /// <summary>Shares of the half width and of the height at a girth.</summary>
+    private Vector2 Across(float t, float u)
+    {
+        if (Corner > 0 || Box) { var c = Chine(t); return new(Bent(c.X, u), Bent(c.Y, u)); }
+        var (p1, p2) = Section(t);
+        return new(Bezier(p1.X, p2.X, u), Bezier(p1.Y, p2.Y, u));
+    }
+
     private static float Bezier(float a, float b, float u) => u * (3 * (1 - u) * ((1 - u) * a + u * b) + u * u);
 
     public Vector3 Point(float t, float u)
     {
-        var (p1, p2) = Section(t);
-        float keel = KeelY(t), y = keel + (RailY(t) - keel) * Bezier(p1.Y, p2.Y, u);
-        return new Vector3(MathF.Max(0, _half * Plan(t) * Bezier(p1.X, p2.X, u)), y, Along(t, y));
+        var at = Across(t, u);
+        float keel = KeelY(t), y = keel + (RailY(t) - keel) * at.Y;
+        return new Vector3(MathF.Max(0, _half * Plan(t) * at.X), y, Along(t, y));
     }
 
     private float Along(float t, float y) => Geo.Lerp(SternZ(y), StemZ(y), t);
@@ -81,6 +106,7 @@ public sealed class HullForm
         float keel = KeelY(t), h = (y - keel) / (RailY(t) - keel);
         if (h <= 0) return 0;
         if (h >= 1) return 1;
+        if (Corner > 0 || Box) { float c = Chine(t).Y; return h < c ? Bend * h / c : Bend + (1 - Bend) * (h - c) / (1 - c); }
         var (p1, p2) = Section(t);
         return Geo.Bisect(0, 1, u => Bezier(p1.Y, p2.Y, u) >= h);
     }
@@ -118,6 +144,13 @@ public sealed class HullForm
     /// <summary>Girths that cut the middle of the ship into equally wide strakes.</summary>
     public float[] StrakeEdges(int count)
     {
+        if (Corner > 0)
+        {
+            // One edge has to run exactly along the corner.
+            float under = Vector3.Distance(Point(0.5f, 0), Point(0.5f, Bend)), side = Vector3.Distance(Point(0.5f, Bend), Point(0.5f, 1));
+            int bottom = Math.Clamp(Geo.Round(count * under / (under + side)), 1, count - 2);
+            return [.. Enumerable.Range(0, count + 1).Select(k => k <= bottom ? Bend * k / bottom : Bend + (1 - Bend) * (k - bottom) / (count - bottom))];
+        }
         const int steps = 128;
         var length = new float[steps + 1];
         for (int i = 1; i <= steps; i++) length[i] = length[i - 1] + Vector3.Distance(Point(0.5f, i / (float)steps), Point(0.5f, (i - 1) / (float)steps));

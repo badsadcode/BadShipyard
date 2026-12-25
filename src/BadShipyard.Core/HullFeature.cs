@@ -7,6 +7,8 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
 {
     /// <summary>Bottom paint ends a little above the water.</summary>
     private const float BootTop = 0.07f;
+    /// <summary>How far a stem may stray from its curve, in widths of the keel.</summary>
+    private const float MaxBulge = 0.4f;
 
     public override void Describe(ShipStructure ship, Solids solids)
     {
@@ -21,23 +23,30 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
                 Vector3 oa = Form.Point(a, 1), ob = Form.Point(b, 1);
                 for (int j = 0; j < rows; j++)
                 {
-                    float u0 = j == 0 ? 0 : 0.45f, u1 = j == 0 ? 0.45f : 1;
+                    float mid = Form.Corner > 0 ? Form.Corner : 0.45f, u0 = j == 0 ? 0 : mid, u1 = j == 0 ? mid : 1;
                     Vector3 p0 = Form.Point(a, u0), p1 = Form.Point(b, u0), p2 = Form.Point(b, u1), p3 = Form.Point(a, u1);
                     solids.Quad(S(p0), S(p1), S(p2), S(p3), S((p0 + p1 + p2 + p3) / 4 - new Vector3(0, 0.5f, p0.Z)));
                 }
                 Vector3 ia = Inner(a, oa.Y), ib = Inner(b, ob.Y);
                 solids.Quad(S(oa), S(ob), S(ib), S(ia), Vector3.UnitY);
-                Vector3 la = Inner(a, InnerLow(a)), lb = Inner(b, InnerLow(b));
+                Vector3 la = Inner(a, WalkLow(a)), lb = Inner(b, WalkLow(b));
                 solids.Quad(S(la), S(lb), S(ib), S(ia), new Vector3(-side, 0, 0));
             }
         }
-        if (!Form.HasTransom) return;
-        Vector3 low = Form.Point(0, 0.3f), high = Form.Point(0, 1), inward = new(0, 0, Form.Wall);
-        solids.Quad(low, Geo.Mirror(low), Geo.Mirror(high), high, -Vector3.UnitZ);
-        solids.Quad(high, Geo.Mirror(high), Geo.Mirror(high) + inward, high + inward, Vector3.UnitY);
-        low = Form.PointAtHeight(0, InnerLow(0));
-        solids.Quad(low + inward, Geo.Mirror(low) + inward, Geo.Mirror(high) + inward, high + inward, Vector3.UnitZ);
+        foreach (int end in FlatEnds)
+        {
+            Vector3 low = Form.Point(end, Form.Corner > 0 ? Form.Corner : 0.3f), high = Form.PointAtHeight(end, D.EndTop(end)), outward = new(0, 0, end == 0 ? -1 : 1), inward = -outward * Form.Wall;
+            solids.Quad(low, Geo.Mirror(low), Geo.Mirror(high), high, outward);
+            if (D.Ramped(end)) continue;
+            solids.Quad(high, Geo.Mirror(high), Geo.Mirror(high) + inward, high + inward, Vector3.UnitY);
+            low = Form.PointAtHeight(end, WalkLow(end));
+            solids.Quad(low + inward, Geo.Mirror(low) + inward, Geo.Mirror(high) + inward, high + inward, -outward);
+        }
     }
+
+    /// <summary>Stations of the ends that are flat: 0 for the stern, 1 for the bow.</summary>
+    private IEnumerable<int> FlatEnds { get { if (Form.HasTransom) yield return 0; if (Form.HasFlatBow) yield return 1; } }
+    private bool Dugout => R.Hull == HullKind.Dugout;
 
     public override void Build(PartMeshes parts, Detail detail)
     {
@@ -46,28 +55,49 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
         Inside(b, detail);
         Backbone(b, detail);
         Rail(b, detail);
-        if (detail.Close) Frames(b, detail);
+        if (detail.Close && !Dugout) Frames(b, detail);
     }
 
     // ---------------------------------------------------------------- outer planking
 
     private static float[] Stations(int count) => [.. Enumerable.Range(0, count + 1).Select(i => { float t = i / (float)count; return Geo.Lerp(t, 0.5f - 0.5f * MathF.Cos(t * MathF.PI), 0.45f); })];
 
+    /// <summary>Girths of the edges between the planks amidships, and how many planks lie under the paint line.</summary>
+    private (float[] Edges, int Painted) Lines(Detail detail)
+    {
+        // A shallow round bottom needs its curve even from afar, or the floor comes through it.
+        int least = R.Draft < 0.3f && Form.Corner == 0 && !R.Clinker ? 5 : 3;
+        int rows = detail.Level switch { 0 => R.Clinker ? R.Strakes : Math.Max(4, Geo.Round(R.Strakes * Geo.Lerp(0.5f, 1, detail.Quality))), 1 => Math.Max(least, (R.Strakes + 1) / 2), _ => least };
+        var edges = Form.StrakeEdges(rows);
+        int painted = Enumerable.Range(1, rows).Count(j => Form.Point(0.5f, edges[j]).Y < BootTop + 0.02f);
+        if (Form.Corner > 0) painted = Math.Clamp(painted, Array.IndexOf(edges, Form.Corner) + 1, rows - 1);
+        return (edges, painted);
+    }
+
+    /// <summary>Flush planks end exactly at the painted waterline. Overlapping ones keep their run, and the lowest are tarred.</summary>
+    private float Girth((float[] Edges, int Painted) lines, float t, int j)
+    {
+        var (edges, painted) = lines;
+        int rows = edges.Length - 1;
+        if (R.Clinker || painted == 0 || painted == rows) return edges[j];
+        float line = Form.GirthAt(t, BootTop);
+        if (Form.Corner is > 0 and var corner)
+        {
+            int bottom = Array.IndexOf(edges, corner);
+            if (j <= bottom) return edges[j];
+            line = MathF.Max(line, corner + 0.03f);
+            return j <= painted ? Geo.Lerp(corner, line, (j - bottom) / (float)(painted - bottom)) : Geo.Lerp(line, 1, (j - painted) / (float)(rows - painted));
+        }
+        return j <= painted ? line * edges[j] / edges[painted] : Geo.Lerp(line, 1, (edges[j] - edges[painted]) / (1 - edges[painted]));
+    }
+
     /// <summary>The outer skin with the flat stern: closed everywhere below the rail.</summary>
     public void BuildShell(MeshBuilder b, Detail detail)
     {
-        int rows = detail.Level switch { 0 => R.Clinker ? R.Strakes : Math.Max(4, Geo.Round(R.Strakes * Geo.Lerp(0.5f, 1, detail.Quality))), 1 => Math.Max(3, (R.Strakes + 1) / 2), _ => 3 };
+        var lines = Lines(detail);
+        var (edges, painted) = lines;
+        int rows = edges.Length - 1;
         float lap = R.Clinker && detail.Close ? Math.Clamp(0.012f + R.Length * 0.0011f, 0.014f, 0.034f) : 0;
-        var edges = Form.StrakeEdges(rows);
-        int painted = Enumerable.Range(1, rows).Count(j => Form.Point(0.5f, edges[j]).Y < BootTop + 0.02f);
-        // Flush planks end exactly at the painted waterline. Overlapping ones keep their run, and the lowest are tarred.
-        float Girth(float t, int j)
-        {
-            if (R.Clinker || painted == 0 || painted == rows) return edges[j];
-            float line = Form.GirthAt(t, BootTop);
-            return j <= painted ? line * edges[j] / edges[painted] : Geo.Lerp(line, 1, (edges[j] - edges[painted]) / (1 - edges[painted]));
-        }
-
         var ts = Stations(detail.Stations(R.Length));
         int n = ts.Length;
         var top = new Vector3[rows + 1, n];
@@ -75,10 +105,10 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
         for (int j = 0; j <= rows; j++)
             for (int i = 0; i < n; i++)
             {
-                float t = ts[i], u = Girth(t, j), fade = Geo.Smooth((1 - t) / 0.07f) * (Form.HasTransom ? 1 : Geo.Smooth(t / 0.07f));
+                float t = ts[i], u = Girth(lines, t, j), fade = (Form.HasFlatBow ? 1 : Geo.Smooth((1 - t) / 0.07f)) * (Form.HasTransom ? 1 : Geo.Smooth(t / 0.07f));
                 top[j, i] = Form.Point(t, u);
                 var push = j == 0 ? Vector3.Zero : Form.Normal(t, u) * lap * fade;
-                if (i == 0) push.Z = 0;
+                if (i == 0 || i == n - 1 && Form.HasFlatBow) push.Z = 0;
                 low[j, i] = top[j, i] + push;
             }
 
@@ -86,8 +116,10 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
         for (int j = 0; j < rows; j++)
         {
             bool last = j == rows - 1, under = j < painted;
-            var color = (under ? Colors.Below : last && !Colors.Decorated && D.Cabin is null ? Vector3.Lerp(Colors.Hull, Colors.Trim, 0.85f) : Colors.Hull) * (1 + rng.Signed() * ((R.Clinker ? 0.07f : 0.025f) + 0.16f * R.Wear));
+            var color = (under ? Colors.Below : last && !Colors.Decorated && D.Cabin is null ? Vector3.Lerp(Colors.Hull, Dugout ? Colors.Accent : Colors.Trim, Dugout ? 0.7f : 0.85f) : Colors.Hull) * (1 + rng.Signed() * (Dugout ? 0 : (R.Clinker ? 0.07f : 0.025f) + 0.16f * R.Wear));
             var (band, v0, v1) = Planks(j, Vector3.Distance(Form.Point(0.5f, edges[j]), Form.Point(0.5f, edges[j + 1])), R.Clinker);
+            // One trunk has one grain, without seams.
+            if (Dugout) (band, v0, v1) = (Atlas.Timber, (rows - 1 - j) / (float)rows, (rows - j) / (float)rows);
             b.With(color, band);
             for (int side = 1; side >= -1; side -= 2)
             {
@@ -104,16 +136,22 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
             }
         }
 
-        if (!Form.HasTransom) return;
-        var outline = new List<Vector3> { top[0, 0] };
-        for (int j = 1; j <= rows; j++) { outline.Add(top[j, 0]); if (lap > 0 && j < rows) outline.Add(low[j, 0]); }
-        for (int k = 0; k + 1 < outline.Count; k++)
+        foreach (int end in FlatEnds)
         {
-            Vector3 p = outline[k], q = outline[k + 1];
-            bool under = (p.Y + q.Y) / 2 < BootTop;
-            var (band, v0, v1) = Planks(k, q.Y - p.Y, false);
-            b.With(D.Aged(under ? Colors.Below : Colors.Hull, (p.Y + q.Y) / 2), band);
-            b.Face([Geo.Mirror(p), p, q, Geo.Mirror(q)], [band.Uv(-p.X, v1), band.Uv(p.X, v1), band.Uv(q.X, v0), band.Uv(-q.X, v0)], -Vector3.UnitZ);
+            int i = end == 0 ? 0 : n - 1;
+            float cut = D.EndTop(end);
+            var outline = new List<Vector3> { top[0, i] };
+            for (int j = 1; j <= rows; j++) { outline.Add(top[j, i]); if (lap > 0 && j < rows) outline.Add(low[j, i]); }
+            for (int k = 0; k + 1 < outline.Count; k++)
+            {
+                Vector3 p = outline[k], q = outline[k + 1];
+                if (p.Y >= cut) break;
+                if (q.Y > cut + 1e-4f) q = Vector3.Lerp(p, q, (cut - p.Y) / (q.Y - p.Y));
+                bool under = (p.Y + q.Y) / 2 < BootTop;
+                var (band, v0, v1) = Planks(k, q.Y - p.Y, false);
+                b.With(D.Aged(under ? Colors.Below : Colors.Hull, (p.Y + q.Y) / 2), band);
+                b.Face([Geo.Mirror(p), p, q, Geo.Mirror(q)], [band.Uv(-p.X, v1), band.Uv(p.X, v1), band.Uv(q.X, v0), band.Uv(-q.X, v0)], end == 0 ? -Vector3.UnitZ : Vector3.UnitZ);
+            }
         }
     }
 
@@ -133,6 +171,9 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
         var p = Form.PointAtHeight(t, y);
         return p with { X = MathF.Max(0, p.X - Form.Wall) };
     }
+
+    /// <summary>The same for collision. Where a flat bottom rises to the end, the side starts at its corner and not at the keel.</summary>
+    private float WalkLow(float t) => Form.Corner > 0 ? MathF.Max(InnerLow(t), Form.Point(t, Form.Corner).Y + 0.01f) : InnerLow(t);
 
     /// <summary>The inner planking starts just under the floor, or at the bottom where there is no floor.</summary>
     private float InnerLow(float t)
@@ -169,20 +210,24 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
             {
                 for (int i = 0; i < ts.Length; i++) (grid[i, 0], grid[i, 1]) = (Side(p[i, j], side), Side(p[i, j + 1], side));
                 var (band, v0, v1) = Planks(j + 2, width, false);
+                if (Dugout) (band, v0, v1) = (Atlas.Timber, (rows - 1 - j) / (float)rows, (rows - j) / (float)rows);
                 // Darker towards the floor, where less sky gets in.
                 float Light(int row) => Geo.Lerp(0.74f, 1, (j + row) / (float)rows);
                 b.Grid(grid, (i, k) => band.Uv(grid[i, 0].Z, k == 0 ? v1 : v0), side < 0, (_, k) => Colors.Inside * Light(k));
             }
         }
-        if (!Form.HasTransom) return;
-        float bottom = InnerLow(0), top = Form.RailY(0);
-        for (int j = 0; j < rows; j++)
+        foreach (int end in FlatEnds)
         {
-            float y0 = Geo.Lerp(bottom, top, j / (float)rows), y1 = Geo.Lerp(bottom, top, (j + 1) / (float)rows);
-            Vector3 q = Form.PointAtHeight(0, y0), r = Form.PointAtHeight(0, y1), ahead = new(0, 0, Form.Wall);
-            var (band, v0, v1) = Planks(j, y1 - y0, false);
-            b.With(Colors.Inside * Geo.Lerp(0.8f, 1, (j + 0.5f) / rows), band);
-            b.Face([Geo.Mirror(q) + ahead, q + ahead, r + ahead, Geo.Mirror(r) + ahead], [band.Uv(-q.X, v1), band.Uv(q.X, v1), band.Uv(r.X, v0), band.Uv(-r.X, v0)], Vector3.UnitZ);
+            if (D.Ramped(end)) continue;
+            float bottom = InnerLow(end), top = Form.RailY(end);
+            for (int j = 0; j < rows; j++)
+            {
+                float y0 = Geo.Lerp(bottom, top, j / (float)rows), y1 = Geo.Lerp(bottom, top, (j + 1) / (float)rows);
+                Vector3 q = Form.PointAtHeight(end, y0), r = Form.PointAtHeight(end, y1), ahead = new(0, 0, end == 0 ? Form.Wall : -Form.Wall);
+                var (band, v0, v1) = Planks(j, y1 - y0, false);
+                b.With(Colors.Inside * Geo.Lerp(0.8f, 1, (j + 0.5f) / rows), band);
+                b.Face([Geo.Mirror(q) + ahead, q + ahead, r + ahead, Geo.Mirror(r) + ahead], [band.Uv(-q.X, v1), band.Uv(q.X, v1), band.Uv(r.X, v0), band.Uv(-r.X, v0)], ahead);
+            }
         }
     }
 
@@ -198,7 +243,8 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
     {
         float s = 2 * t - 1, stem = StemDepth(R);
         // Under a flat stern the keel runs on straight, which gives the rudder something to hang on.
-        if (Form.HasTransom && s < 0) return -R.Draft - R.Keel;
+        if (Form.HasTransom && s < 0 && (!Form.HasFlatBow || R.Steering is Steering.Tiller or Steering.Wheel)) return -R.Draft - R.Keel;
+        if (s < 0 ? Form.HasTransom : Form.HasFlatBow) return Form.KeelY(t) - R.Keel;
         return Form.KeelY(t) - Geo.Lerp(R.Keel, stem, Geo.Smooth((MathF.Abs(s) - 0.4f) / 0.6f));
     }
 
@@ -208,16 +254,23 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
         float width = KeelWidth(R), depth = StemDepth(R);
         int along = Math.Max(4, detail.Stations(R.Length) / 2), up = detail.Level switch { 0 => detail.Between(4, 9), 1 => 4, _ => 2 };
         var rings = new List<Vector3[]>();
-        if (!Form.HasTransom && from == 0) for (int k = up; k > 0; k--) Post(0, k / (float)up);
+        // Stems that curve a lot follow the edges of the planking, or a gap opens between the two from afar.
+        var lines = Lines(detail);
+        float[] Heights(int t)
+        {
+            float bulge = Enumerable.Range(0, up).Max(k => Vector3.Distance(Form.Point(t, (k + 0.5f) / up), (Form.Point(t, k / (float)up) + Form.Point(t, (k + 1f) / up)) / 2));
+            return detail.Level == 0 || bulge < MaxBulge * width ? [.. Enumerable.Range(1, up).Select(k => k / (float)up)] : [.. Enumerable.Range(1, lines.Edges.Length - 1).Select(j => Girth(lines, t, j))];
+        }
+        if (!Form.HasTransom && from == 0) foreach (float u in Heights(0).Reverse()) Post(0, u);
         for (int i = 0; i <= along; i++)
         {
             float t = Geo.Lerp(from, to, i / (float)along);
             var p = Form.Point(t, 0);
             float bottom = KeelBottom(t);
             bool aft = t == 0 && Form.HasTransom;
-            Ring(p with { Y = MathF.Min(p.Y + width, Form.Point(t, Geo.Bisect(0, 1, u => Form.Point(t, u).X >= width * 0.55f)).Y) + 0.004f }, new Vector3(0, bottom, aft ? Form.SternZ(bottom) : t == 1 ? p.Z + depth * 0.5f : t == 0 ? p.Z - depth * 0.5f : p.Z));
+            Ring(p with { Y = MathF.Min(p.Y + width, Form.Point(t, Geo.Bisect(0, 1, u => Form.Point(t, u).X >= width * 0.55f)).Y) + 0.004f }, new Vector3(0, bottom, aft ? Form.SternZ(bottom) : t == 1 ? p.Z + (Form.HasFlatBow ? 0 : depth * 0.5f) : t == 0 ? p.Z - depth * 0.5f : p.Z));
         }
-        if (to == 1) for (int k = 1; k <= up; k++) Post(1, k / (float)up);
+        if (to == 1 && !Form.HasFlatBow) foreach (float u in Heights(1)) Post(1, u);
         b.With(Colors.Trim, Atlas.Timber);
         b.Loft(rings, null, true, true, i => D.Aged(rings[i][2].Y < 0.02f ? Colors.Below : Colors.Trim, rings[i][2].Y));
 
@@ -240,7 +293,7 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
     {
         float lip = Math.Clamp(0.012f + R.Length * 0.002f, 0.018f, 0.045f), high = Math.Clamp(0.016f + R.Length * 0.0022f, 0.022f, 0.05f);
         var ts = Stations(detail.Stations(R.Length));
-        b.With(Colors.Trim, Atlas.Timber);
+        b.With(Dugout ? Colors.Hull * 0.85f : Colors.Trim, Atlas.Timber);
         for (int side = 1; side >= -1; side -= 2)
         {
             var rings = ts.Select(t =>
@@ -261,10 +314,21 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
             }).ToList();
             b.Loft(wale, [true, true, true, false], true, true);
         }
-        if (!Form.HasTransom) return;
-        Vector3 end = Form.Point(0, 1) + new Vector3(lip, 0, Form.Wall * 0.5f);
-        float thick = Form.Wall + lip * 2;
-        b.Beam(Geo.Mirror(end) with { Y = end.Y - high * 0.3f }, end with { Y = end.Y - high * 0.3f }, thick, high * 2.7f, Vector3.UnitY);
+        foreach (int at in FlatEnds)
+        {
+            Vector3 end = Form.Point(at, 1) + new Vector3(lip, 0, Form.Wall * (at == 0 ? 0.5f : -0.5f));
+            float thick = Form.Wall + lip * 2;
+            if (D.Ramped(at))
+            {
+                // Posts close the open ends of the sides, and a sill carries the ramp.
+                Vector3 foot = Form.PointAtHeight(at, D.EndTop(at));
+                b.With(Colors.Trim, Atlas.Timber);
+                foreach (int side in new[] { 1, -1 }) b.Beam(Side(foot with { X = foot.X - Form.Wall * 0.4f, Y = foot.Y - 0.1f }, side), Side(end with { X = end.X - lip - Form.Wall * 0.4f, Y = end.Y + high * 1.5f }, side), Form.Wall * 1.7f, Form.Wall * 1.5f, Vector3.UnitZ);
+                b.Beam(Geo.Mirror(foot) with { Y = foot.Y - 0.05f }, foot with { Y = foot.Y - 0.05f }, Form.Wall * 1.2f, 0.09f, Vector3.UnitY);
+                continue;
+            }
+            b.Beam(Geo.Mirror(end) with { Y = end.Y - high * 0.3f }, end with { Y = end.Y - high * 0.3f }, thick, high * 2.7f, Vector3.UnitY);
+        }
     }
 
     private void Frames(MeshBuilder b, Detail detail)

@@ -71,7 +71,7 @@ public sealed class ShipDesign
     public ShipDesign(ShipRecipe recipe)
     {
         Recipe = recipe.Checked();
-        R = Proportioned(Resolve(Recipe));
+        R = Buildable(Proportioned(Resolve(Recipe)));
         // No wreck looks well kept; the slider goes from recent to ancient.
         if (IsWreck) R = R with { Wear = 0.5f + 0.5f * R.Wear };
         Colors = PickColors(R);
@@ -86,7 +86,7 @@ public sealed class ShipDesign
                 R = R with { Layout = Layout.Open, Thwarts = R.Length < 9 ? 3 : 0 };
             }
         }
-        Decks = Cabin is { } cabin ? CabinDecks(cabin) : OpenDecks();
+        Decks = Cabin is { } cabin ? CabinDecks(cabin) : R.Hull == HullKind.Raft ? [RaftDeck()] : R.Layout == Layout.Flat ? [LevelDeck()] : OpenDecks();
         if (R.Steering == Steering.SteeringOar && Form.HasTransom || R.Steering is Steering.Tiller or Steering.Wheel && !Form.HasTransom)
         {
             var fits = Form.HasTransom ? Steering.Tiller : Steering.SteeringOar;
@@ -135,9 +135,36 @@ public sealed class ShipDesign
         return fit;
     }
 
+    /// <summary>What a kind of hull cannot carry is left out, and the user is told.</summary>
+    private ShipRecipe Buildable(ShipRecipe r)
+    {
+        if (r.Hull == HullKind.Raft)
+        {
+            if (r.Layout != Layout.Open || r.OarPairs > 0 || r.Shields || r.Anchor) Notes.Add("A raft is logs with a floor on them: no cabin, sides, oars, shields or anchor.");
+            // The logs are as thick as the raft is deep, and trees have a limit.
+            r = r with
+            {
+                Layout = Layout.Open, Thwarts = 0, OarPairs = 0, Shields = false, Anchor = false, Ramps = false, Clinker = false, Figurehead = Figurehead.None, Transom = 0.95f, BowWidth = 0.95f, SheerBow = 0, SheerStern = 0,
+                RockerBow = 0, RockerStern = 0, BowRake = 0, SternRake = 0, Keel = 0.03f, Freeboard = MathF.Min(r.Freeboard, 0.2f), Draft = Math.Clamp(r.Draft, 0.15f, 0.4f), Beam = MathF.Max(r.Beam, 1.6f),
+                Steering = r.Steering == Steering.None ? Steering.None : Steering.Sweep,
+            };
+        }
+        if (r.BowWidth > 0.05f && r.Figurehead != Figurehead.None) r = r with { Figurehead = Figurehead.None };
+        if (r.Hull == HullKind.Dugout) r = r with { Clinker = false };
+        if (r.Ramps && (r.Layout != Layout.Flat || r.BowWidth < 0.3f))
+        {
+            Notes.Add("Ramps need a level deck and a flat bow, so there are none.");
+            r = r with { Ramps = false };
+        }
+        if (r.Paddles && (r.Layout != Layout.Open || r.Thwarts == 0)) r = r with { Paddles = false };
+        return r;
+    }
+
     private static Palette PickColors(ShipRecipe r)
     {
         var p = Palette.Find(r.Palette)!;
+        // Trunks are not painted unless someone asks for it, apart from the edge.
+        if (r.Hull is HullKind.Dugout or HullKind.Raft) p = p with { Hull = p.Spar * 0.82f, Below = p.Spar * 0.5f, Inside = p.Spar * 0.92f, Trim = p.Spar * 0.68f };
         Vector3 Own(string hex, Vector3 usual) => hex == "" ? usual : Geo.Color(hex);
         return Stain.Faded(p with { Hull = Own(r.HullColor, p.Hull), Trim = Own(r.TrimColor, p.Trim), Sail = Own(r.SailColor, p.Sail), Accent = Own(r.AccentColor, p.Accent) }, r.Wear);
     }
@@ -146,7 +173,9 @@ public sealed class ShipDesign
     private float Reach(float z, float direction, float y, float half)
     {
         float step = direction * R.Length / 400;
-        while (MathF.Abs(z) < R.Length && Form.Inside(z + step, y) >= half) z += step;
+        // A flat bottom that rises towards the end would come through the floor.
+        float under = Form.Corner > 0 ? MathF.Max(y - 0.1f, -R.Draft + 0.02f) : y;
+        while (MathF.Abs(z) < R.Length && Form.Inside(z + step, y) >= half && Form.Inside(z + step, under) >= half) z += step;
         return z;
     }
 
@@ -170,6 +199,41 @@ public sealed class ShipDesign
         if (aft - stern > 0.5f) decks.Add(new("afterdeck", "Afterdeck", stern, aft, _ => raised, z => InWall(z, raised), []));
         return decks;
     }
+
+    /// <summary>Height of a level deck: under the rail, but above the bottom also where that rises to a flat end.</summary>
+    private float LevelY
+    {
+        get
+        {
+            float low = -R.Draft + Form.Wall + 0.05f;
+            if (Form.HasTransom) low = MathF.Max(low, Form.KeelY(0) + 0.1f);
+            if (Form.HasFlatBow) low = MathF.Max(low, Form.KeelY(1) + 0.1f);
+            return MathF.Max(low, R.Freeboard - R.Bulwark);
+        }
+    }
+
+    private DeckArea LevelDeck()
+    {
+        float y = LevelY;
+        // Up to a flat end, or as far as a pointed one leaves room to stand.
+        float aft = Form.HasTransom ? Form.SternZ(y) + (Ramped(0) ? 0 : Form.Wall * 0.6f) : Reach(MidZ, -1, y, 0.25f), fore = Form.HasFlatBow ? Form.StemZ(y) - (Ramped(1) ? 0 : Form.Wall * 0.6f) : Reach(MidZ, 1, y, 0.25f);
+        return new("floor", "Deck", aft, fore, _ => y, z => InWall(Math.Clamp(z, aft + 0.001f, fore - 0.001f), y), []);
+    }
+
+    /// <summary>How many logs a raft has, and how far their middles lie apart.</summary>
+    public (int Count, float Apart) Logs { get { int n = Math.Max(4, Geo.Round(R.Beam / ((R.Draft + R.Freeboard) * 1.02f))); return (n, R.Beam / n); } }
+
+    private DeckArea RaftDeck()
+    {
+        float y = R.Freeboard + RaftFeature.FloorHigh, half = R.Beam / 2 - 0.1f, z = R.Length * 0.41f;
+        return new("floor", "Floor", -z, z, _ => y, _ => half, []);
+    }
+
+    /// <summary>Whether a flat end, 0 for the stern and 1 for the bow, folds down.</summary>
+    public bool Ramped(int end) => R.Ramps && (end == 1 ? Form.HasFlatBow : Form.HasTransom && R.Steering == Steering.None);
+
+    /// <summary>How high the planking of a flat end goes.</summary>
+    public float EndTop(int end) => Ramped(end) ? LevelY : Form.RailY(end);
 
     // ---------------------------------------------------------------- deck and cabin
 

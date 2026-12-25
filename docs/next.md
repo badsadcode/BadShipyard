@@ -2,11 +2,11 @@
 
 Nothing here exists yet.
 
-**Other ships.** A ship is a `ShipRecipe`, a `HullForm`, and a list of features chosen in `Feature.For`. A feature describes parts, collision and controls in `Describe` and makes triangles in `Build`. Decks, collision, floating data, export and the app take what features give them, so a new kind of ship is mostly new features and a preset.
+**Other ships.** [The fleet](fleet.md) lists them all, grouped by what they need. A ship is a `ShipRecipe`, a `HullForm`, and a list of features chosen in `Feature.For`. A feature describes parts, collision and controls in `Describe` and makes triangles in `Build`. Decks, collision, floating data, export and the app take what features give them, so a new kind of ship is mostly new features and a preset.
 
 - *Trading and war ships:* more decks and masts. `ShipDesign` plans one deck and one cabin today; it would need a list of decks with stairs between them, and a rig with several masts.
-- *Steam and motor boats:* a funnel, paddle wheels or a propeller as a looping control like the oars, and an engine room as a cabin plan. Hulls with hard corners would need a crease in `HullForm`.
-- *Barges and rafts:* the hull can be boxy, but not truly rectangular or made of logs. A raft would be its own hull feature.
+- *Steam and motor boats:* a funnel, paddle wheels or a propeller as a looping control like the oars, and an engine room as a cabin plan.
+- *Several hulls:* outriggers and catamarans. `RaftFeature` shows how something else than a `HullForm` skin can be the hull, but decks and floating data still ask one `HullForm`.
 
 **More for wrecks.** `WreckFeature` makes stranded, broken and skeleton wrecks on flat ground. Oars, shields, steering gear and the anchor are simply gone; they could lie around it. There is no way to climb on or into a wreck by design, and nothing follows a slope.
 

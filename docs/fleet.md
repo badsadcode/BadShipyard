@@ -1,0 +1,106 @@
+# The fleet
+
+Every vessel we want, grouped by what has to be built for it. Many share parts, so a group is best done together: the first of a group is the work, and the others are mostly presets. ✅ exists.
+
+## What works today
+
+Eleven presets: rowboat, sailing dinghy, longship (drakkar), knarr, sloop, log raft, dugout canoe, gondola, fishing boat, ferry, cargo barge.
+
+| Building block | What it covers |
+|---|---|
+| Hulls | round with a pointed or flat stern, flat-bottomed with hard corners and flat ends, hollowed trunk, logs |
+| Decks | open boat with raised ends, level deck, or cockpit with cabin. One level |
+| Rigs | one mast with a square sail, or with gaff sail and jib |
+| Moving it | oars in pairs, paddles, one long sweep |
+| Steering | tiller, wheel, steering oar, sweep |
+| On deck | cargo, fishing gear, awning, ramps, shields, anchor and windlass |
+
+## 1. Presets from what is there
+
+Little or no new code; a detail each.
+
+- [x] Rowboat, sailing dinghy, log raft, dugout canoe, gondola, cargo barge, longship, knarr, sloop
+- [ ] Skiff, punt, dory, jolly boat, longboat, whaleboat, lifeboat
+- [ ] Faering, karve, snekkja
+- [ ] Sampan, Japanese wasen, waka, mokoro
+- [ ] Timber raft, pontoon, fishing smack, gunboat without its gun
+- [ ] Cable ferry (the ferry with a rope and pulleys)
+
+## 2. Other materials and light hulls
+
+Needs: hulls of reeds, bark or skin over a frame, and bamboo for the raft.
+
+- [ ] Bamboo raft, reed boat, bark canoe, coracle (round), curragh, umiak, traditional kayak (closed deck with a hole)
+
+## 3. More than one hull
+
+Needs: a ship made of several hulls joined by beams. Floating data already works from points, but the hull form is one shape today.
+
+- [ ] Outrigger canoe, jukung, proa (asymmetrical), balangay
+- [ ] Double canoe, Polynesian voyaging canoe
+- [ ] Jangada (a raft with a sail and a centreboard)
+
+## 4. Houses on the water
+
+Needs: a deckhouse that stands on a flat deck, with walls, windows, a door and a roof one can perhaps stand on.
+
+- [ ] House raft, houseboat, canal narrowboat, horse-drawn canal boat
+- [ ] Floating workshop, floating market, fishing platform
+- [ ] Egyptian riverboat, Egyptian ceremonial barge
+- [ ] Sailing raft (also needs a mast on a raft)
+
+## 5. Other sails
+
+Needs: lateen, lug, junk and sprit sails, and two masts.
+
+- [ ] Lugger, felucca, dhow, sambuk, baghlah
+- [ ] Cutter, ketch, yawl, schooner, pinisi
+- [ ] Chinese junk
+
+## 6. Steam and motor
+
+Needs: funnel, boiler or engine room, paddle wheels and propeller as looping controls, and a wheelhouse.
+
+- [ ] Steam launch, steam tugboat, steam ferry, steam fishing trawler, coastal steamer
+- [ ] Paddle steamer, Mississippi sternwheeler, Mississippi sidewheeler, river showboat
+- [ ] Steam-sail hybrid
+- [ ] Later, with several decks: early ocean liner, ironclad
+
+## 7. Galleys
+
+Needs: many oars drawn cheaply, in one to three banks, oar ports, and a ram.
+
+- [ ] Greek penteconter, bireme, trireme
+- [ ] Roman liburna, quinquereme
+- [ ] Dromon, medieval galley, galleass, xebec
+- [ ] Kobaya, sekibune, atakebune
+
+## 8. Big sailing ships
+
+Needs: a list of decks with stairs between them, castles fore and aft, several masts with several sails each, and shrouds one can climb. Over 30 m long, so budgets and draw calls need a new look.
+
+- [ ] Phoenician merchant ship, Roman merchant ship, cog, hulk, nef, buss
+- [ ] Caravel, carrack, galleon, fluyt, pinnace, polacca
+- [ ] Brig, brigantine, barque, barquentine, clipper, windjammer, whaling ship, East Indiaman
+- [ ] Treasure ship
+
+## 9. Warships
+
+Needs: group 8, plus cannons that turn, rise and recoil, and gun ports, which are holes in the hull side.
+
+- [ ] Gunboat, bomb ketch, sloop-of-war, corvette, frigate
+- [ ] Fourth-, third-, second- and first-rate warship
+
+## 10. Not in any history book
+
+Because historical accuracy should not limit our game ideas.
+
+- [ ] Survival raft that players extend, piece by piece (needs the raft as tiles)
+- [ ] Goblin boat, ghost ship: from today's parts, with odd shapes, wear and colours
+- [ ] Pirate ship, elven ship, orcish warship: with group 8
+- [ ] Dwarven steamer, steampunk vessel: with group 6
+- [ ] Floating village and floating fortress: connected platforms, with group 4
+
+## Order
+
+Groups 1 and 2 give the most boats for the least work. Then 6, 4 and 5, which are independent of each other. Group 8 is the large step, and 7, 9 and most of 10 follow from it.

@@ -78,7 +78,7 @@ public sealed class WearFeature(ShipDesign design) : Feature(design)
         if (detail.Level > 1) return;
         var rng = Rng.For(R.Seed, "repairs");
         int onHull = Geo.Round(R.Wear * (4 + R.Length)), onDeck = Geo.Round(R.Wear * (1 + R.Length * 0.4f));
-        for (int i = 0; i < onHull; i++) HullBoard(parts.Hull, detail, rng);
+        if (R.Hull != HullKind.Raft) for (int i = 0; i < onHull; i++) HullBoard(parts.Hull, detail, rng);
         if (detail.Close) for (int tries = onDeck * 8; tries > 0 && onDeck > 0; tries--) if (DeckBoard(parts.Hull, detail, rng)) onDeck--;
     }
 

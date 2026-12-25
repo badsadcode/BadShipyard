@@ -64,13 +64,16 @@ public sealed class DeckFeature(ShipDesign design) : Feature(design)
     public override void Build(PartMeshes parts, Detail detail)
     {
         var b = parts.Hull;
-        foreach (var deck in D.Decks)
+        // A raft lays its own floor.
+        if (R.Hull != HullKind.Raft) foreach (var deck in D.Decks)
         {
             // Rooms below are only worth having close up; from further away dark panes hide them.
             if (deck.Id is "sole" && !detail.Rooms) continue;
             int count = detail.Level switch { 0 => detail.Between(6, 16), 1 => 6, _ => 4 };
             b.With(deck.Id == "sole" ? Colors.Deck * 0.86f : Colors.Deck, Atlas.Boards);
-            b.Boarded(deck.Cells(count), deck.Holes, (z, x) => new(x, deck.Height(z), z), Vector3.UnitY, detail.Level < 2 ? 0.15f : 0.6f);
+            // The coarse skin of a shallow round hull cuts its corners, so the floor stays clear of them.
+            float narrow = detail.Level > 1 && R.Draft < 0.3f && !R.Clinker && Form.Corner == 0 ? 0.85f : 1;
+            b.Boarded(deck.Cells(count), deck.Holes, (z, x) => new(x * narrow, deck.Height(z), z), Vector3.UnitY, detail.Level < 2 ? 0.15f : 0.6f);
         }
         foreach (var (z, y0, y1, facing) in Steps())
         {

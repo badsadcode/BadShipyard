@@ -11,14 +11,14 @@ public sealed class EditorSession
     private bool _busy, _dirty;
 
     /// <summary>What Surprise me varies: the last preset or file, so a sloop stays a sloop.</summary>
-    private ShipRecipe _base = ShipPreset.All[^1].Recipe;
+    private ShipRecipe _base = ShipPreset.Get("sloop").Recipe;
 
     /// <summary>Choices that Surprise me may change. The others decide what kind of ship it is.</summary>
     public static readonly string[] Loose = ["palette", "sailPattern", "figurehead"];
 
-    public ShipRecipe Recipe { get; private set; } = ShipPreset.All[^1].Recipe;
+    public ShipRecipe Recipe { get; private set; } = ShipPreset.Get("sloop").Recipe;
     /// <summary>The recipe as last saved, opened or taken from a preset.</summary>
-    public ShipRecipe Saved { get; private set; } = ShipPreset.All[^1].Recipe;
+    public ShipRecipe Saved { get; private set; } = ShipPreset.Get("sloop").Recipe;
     public Ship? Ship { get; private set; }
     /// <summary>Settings that Surprise me must leave alone.</summary>
     public HashSet<string> Locked { get; } = [];
