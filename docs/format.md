@@ -15,9 +15,11 @@ Metres, right-handed, +Y up, bow towards +Z, port is +X. Y = 0 is the waterline 
 
 Every part is a node below the ship's root, with its pivot where it really turns. Its `extras.ship` has `id`, `type` and `label`. A node `use_<id>` stands where a person stands to use the part, facing it along +Z, with `verb` in its extras.
 
-Types: hull, boarding, bed, table, galley, door, hatch, container, lantern, flag, boom, yard, gaff, sail, rudder, helm, tiller, oar, seat, anchor, rope, capstan, mooring, ramp, awning.
+Types: hull, boarding, bed, table, galley, door, hatch, container, lantern, flag, boom, yard, gaff, sail, rudder, helm, tiller, oar, seat, anchor, rope, capstan, mooring, ramp, awning, pole, cable, cable-end, pulley.
 
 Paddles and sweeps have the type `oar` too. A sweep hangs below the `rudder` part, which is then the swivel it turns on.
+
+A cable ferry has the part `cable`, with `cable_bow` and `cable_stern` at its two ends. The rope is drawn 2.5 m past the ship. To reach the shores, a game hides that one and draws its own through the two ends.
 
 Materials are `ship` and `ship_cloth` (seen from both sides). Colours come from vertex colours times the shared texture.
 
@@ -27,7 +29,8 @@ Materials are `ship` and `ship_cloth` (seen from both sides). Colours come from 
 
     time = (value - min) / (max - min) * seconds
 
-- `kind`: `turn` in degrees, `slide` in metres, `stretch` and `fill` from 0 to 1. `row_port`, `row_starboard` and `scull` have `loop` true: play them.
+- `kind`: `turn` in degrees, `slide` in metres, `stretch` and `fill` from 0 to 1. `row_port`, `row_starboard`, `scull`, `paddle`, `pole` and `haul` have `loop` true: play them.
+- `pole` pushes off the ground about 1.4 m below the water. One round of `haul` turns the pulleys once, which is about 1.1 m of cable.
 - `ramp_bow` and `ramp_stern` fold down in degrees. The ramps are not part of the collision file: give them their own body in a game that lets things drive over them.
 - `rest` is the value the ship is exported with.
 - `moves` lists all nodes that follow. `usedAt` is the part where a person works it.

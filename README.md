@@ -4,9 +4,11 @@ Generates boats for games: a hull you can shape, decks and a cabin you can walk 
 
 The same recipe and seed always give the same ship.
 
-![Eleven kinds of boats and ships](docs/images/fleet.png)
+![Thirty-seven kinds of boats and ships](docs/images/fleet.png)
 
-![The same ships with wear at 0, 0.5 and 1](docs/images/wear.png)
+![Boats of bark, hide, reeds and bamboo](docs/images/light.png)
+
+![Ships with wear at 0, 0.5 and 1](docs/images/wear.png)
 
 ![Wrecks: stranded, broken in two, and only ribs left](docs/images/wrecks.png)
 
@@ -38,7 +40,7 @@ The command line also lists `presets` and `settings`, renders a `picture` withou
 
 ![The app](docs/images/app.png)
 
-- Pick a ship, change settings on the left and see the result at once. **Shuffle** changes the seed, **Surprise me** the settings too. A closed lock keeps a setting.
+- Pick one of 37 boats and ships, change settings on the left and see the result at once. **Shuffle** changes the seed, **Surprise me** the settings too. A closed lock keeps a setting.
 - Drag to turn, right-drag to move, wheel to zoom.
 - **Go on board** to walk: W A S D, drag to look, E to use things. Closed doors stop you.
 - **Wear** takes a ship from well kept to barely afloat: peeling paint, nailed-on boards, rust and torn sails. It changes the looks only, not how the ship floats.
@@ -52,17 +54,43 @@ Seed 1, from `badshipyard stats`. The budget is a setting, and the closest level
 
 | Ship | Budget | Triangles near / middle / far | Draw calls | Collision triangles |
 |---|---|---|---|---|
-| Rowboat | 5000 | 3373 / 639 / 277 | 5 | 246 |
-| Sailing dinghy | 6000 | 5296 / 959 / 405 | 10 | 258 |
-| Longship | 16000 | 11906 / 3072 / 960 | 26 | 464 |
-| Knarr | 13000 | 8336 / 1546 / 626 | 12 | 296 |
-| Sloop | 14000 | 7796 / 1809 / 631 | 16 | 624 |
+| Rowboat | 5000 | 3373 / 639 / 288 | 5 | 246 |
+| Skiff | 4500 | 3096 / 752 / 306 | 5 | 270 |
+| Dory | 5500 | 3774 / 832 / 356 | 7 | 270 |
+| Jolly boat | 6000 | 3395 / 927 / 304 | 9 | 258 |
+| Longboat | 10000 | 6002 / 1351 / 474 | 18 | 294 |
+| Whaleboat | 9000 | 4860 / 1064 / 408 | 11 | 260 |
+| Lifeboat | 12000 | 6450 / 1478 / 448 | 13 | 296 |
+| Dugout canoe | 4000 | 2300 / 768 / 302 | 4 | 236 |
+| Mokoro | 3500 | 2136 / 644 / 262 | 2 | 224 |
+| Waka | 10000 | 3816 / 1292 / 440 | 10 | 344 |
+| Bark canoe | 4500 | 3704 / 766 / 370 | 3 | 236 |
+| Kayak | 3000 | 2316 / 724 / 328 | 2 | 226 |
+| Umiak | 7000 | 5322 / 936 / 432 | 6 | 260 |
+| Curragh | 6500 | 4986 / 928 / 426 | 7 | 258 |
+| Coracle | 3000 | 2998 / 494 / 250 | 2 | 220 |
+| Reed boat | 6500 | 5366 / 1610 / 388 | 2 | 200 |
 | Log raft | 7000 | 3340 / 476 / 162 | 2 | 92 |
-| Dugout canoe | 4000 | 2300 / 768 / 296 | 4 | 236 |
-| Gondola | 8000 | 3534 / 970 / 332 | 2 | 260 |
-| Fishing boat | 10000 | 7815 / 1264 / 443 | 10 | 318 |
-| Ferry | 8000 | 4250 / 966 / 422 | 8 | 308 |
-| Cargo barge | 12000 | 5068 / 1114 / 492 | 5 | 328 |
+| Bamboo raft | 5500 | 5448 / 812 / 224 | 2 | 28 |
+| Timber raft | 9000 | 6754 / 552 / 150 | 2 | 32 |
+| Punt | 4500 | 2876 / 570 / 278 | 2 | 280 |
+| Pontoon | 5000 | 3490 / 726 / 332 | 1 | 220 |
+| Ferry | 8000 | 4250 / 966 / 408 | 8 | 308 |
+| Cable ferry | 9000 | 4750 / 916 / 468 | 6 | 212 |
+| Cargo barge | 12000 | 5144 / 1208 / 482 | 5 | 400 |
+| Faering | 4500 | 3128 / 712 / 306 | 5 | 236 |
+| Karve | 12000 | 8296 / 1790 / 660 | 18 | 368 |
+| Snekkja | 15000 | 9602 / 2392 / 844 | 20 | 392 |
+| Longship | 16000 | 11906 / 3072 / 978 | 26 | 464 |
+| Knarr | 13000 | 8336 / 1546 / 642 | 12 | 296 |
+| Gondola | 8000 | 3534 / 970 / 338 | 2 | 260 |
+| Sampan | 6500 | 3394 / 732 / 314 | 3 | 292 |
+| Wasen | 5500 | 2992 / 640 / 272 | 2 | 258 |
+| Sailing dinghy | 6000 | 5296 / 959 / 418 | 10 | 258 |
+| Fishing boat | 10000 | 7815 / 1264 / 456 | 10 | 318 |
+| Fishing smack | 14000 | 10707 / 2026 / 526 | 10 | 414 |
+| Gunboat | 14000 | 6958 / 1687 / 536 | 22 | 366 |
+| Sloop | 14000 | 7796 / 1809 / 631 | 16 | 624 |
 
 Wrecks stay within the same budgets and need one or two draw calls.
 

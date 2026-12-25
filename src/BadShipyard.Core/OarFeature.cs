@@ -110,7 +110,7 @@ public sealed class OarFeature : Feature
                 if (detail.Level < 2)
                 {
                     oar.Tube([new(-inboard, 0, 0), new(-inboard + 0.13f, 0, 0), new(-inboard + 0.16f, 0, 0), new(reach - blade, 0, 0)], k => k < 2 ? r * 0.7f : k == 2 ? r * 1.15f : r * 0.8f, detail.Close ? Math.Clamp(detail.Round - 2, 4, 6) : 3);
-                    oar.With(Colors.Decorated ? Colors.Spar * 0.94f : Colors.Accent, Atlas.Paint);
+                    oar.With(Colors.Decorated || R.Cover != Cover.Planks ? Colors.Spar * 0.94f : Colors.Accent, Atlas.Paint);
                     oar.Loft([Blade(reach - blade - 0.02f, r * 0.8f, r * 0.8f), Blade(reach - blade * 0.7f, (_paddles ? 0.085f : 0.055f) + reach * 0.008f, 0.014f), Blade(reach, (_paddles ? 0.07f : 0.06f) + reach * 0.01f, 0.008f)]);
                 }
                 else oar.Beam(new(-inboard, 0, 0), new(reach, 0, 0), r * 1.6f, r * 2.6f, Vector3.UnitY, false);
@@ -139,7 +139,7 @@ public sealed class OarFeature : Feature
     {
         // Between the oars, or evenly along the side.
         var places = _stations.Count > 1 ? _stations.Select(s => s.Lock + Spacing / 2).Prepend(_stations[0].Lock - Spacing / 2).ToList()
-            : [.. Enumerable.Range(0, (int)((D.Decks[0].Z1 - D.Decks[0].Z0 - 1) / Spacing)).Select(i => D.Decks[0].Z0 + 1 + i * Spacing)];
+            : [.. Enumerable.Range(0, Math.Max(0, (int)((D.Decks[0].Z1 - D.Decks[0].Z0 - 1) / Spacing))).Select(i => D.Decks[0].Z0 + 1 + i * Spacing)];
         Rng rng = Rng.For(R.Seed, "shields"), lost = Rng.For(R.Seed, "lost shields");
         int style = rng.Index(3);
         int sectors = detail.Level switch { 0 => detail.Between(8, 12), 1 => 8, _ => 4 };

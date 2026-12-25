@@ -4,33 +4,34 @@ Every vessel we want, grouped by what has to be built for it. Many share parts, 
 
 ## What works today
 
-Eleven presets: rowboat, sailing dinghy, longship (drakkar), knarr, sloop, log raft, dugout canoe, gondola, fishing boat, ferry, cargo barge.
+37 presets: all of groups 1 and 2 below. `badshipyard presets` lists them.
 
 | Building block | What it covers |
 |---|---|
-| Hulls | round with a pointed or flat stern, flat-bottomed with hard corners and flat ends, hollowed trunk, logs |
-| Decks | open boat with raised ends, level deck, or cockpit with cabin. One level |
+| Hulls | round with a pointed or flat stern, flat-bottomed with hard corners and flat ends, round like a bowl, hollowed trunk, logs |
+| Made of | planks, bark or hide over a frame, bundles of reeds, bamboo |
+| Decks | open boat with raised ends, closed deck with a hole to sit in, level deck, or cockpit with cabin. One level |
 | Rigs | one mast with a square sail, or with gaff sail and jib |
-| Moving it | oars in pairs, paddles, one long sweep |
+| Moving it | oars in pairs, paddles, a double paddle, one long sweep, a pole to push with, a cable to pull on |
 | Steering | tiller, wheel, steering oar, sweep |
-| On deck | cargo, fishing gear, awning, ramps, shields, anchor and windlass |
+| On deck | cargo, fishing gear, awning, ramps, shields, lifelines, anchor and windlass |
 
 ## 1. Presets from what is there
 
-Little or no new code; a detail each.
+Done. The gunboat has a free foredeck; its gun comes with group 9.
 
 - [x] Rowboat, sailing dinghy, log raft, dugout canoe, gondola, cargo barge, longship, knarr, sloop
-- [ ] Skiff, punt, dory, jolly boat, longboat, whaleboat, lifeboat
-- [ ] Faering, karve, snekkja
-- [ ] Sampan, Japanese wasen, waka, mokoro
-- [ ] Timber raft, pontoon, fishing smack, gunboat without its gun
-- [ ] Cable ferry (the ferry with a rope and pulleys)
+- [x] Skiff, punt, dory, jolly boat, longboat, whaleboat, lifeboat
+- [x] Faering, karve, snekkja
+- [x] Sampan, Japanese wasen, waka, mokoro
+- [x] Timber raft, pontoon, fishing smack, gunboat without its gun
+- [x] Cable ferry (the ferry with a rope and pulleys)
 
 ## 2. Other materials and light hulls
 
-Needs: hulls of reeds, bark or skin over a frame, and bamboo for the raft.
+Done.
 
-- [ ] Bamboo raft, reed boat, bark canoe, coracle (round), curragh, umiak, traditional kayak (closed deck with a hole)
+- [x] Bamboo raft, reed boat, bark canoe, coracle (round), curragh, umiak, traditional kayak (closed deck with a hole)
 
 ## 3. More than one hull
 
@@ -103,4 +104,4 @@ Because historical accuracy should not limit our game ideas.
 
 ## Order
 
-Groups 1 and 2 give the most boats for the least work. Then 6, 4 and 5, which are independent of each other. Group 8 is the large step, and 7, 9 and most of 10 follow from it.
+Groups 1 and 2 are done. Next are 6, 4 and 5, which are independent of each other. Group 8 is the large step, and 7, 9 and most of 10 follow from it.

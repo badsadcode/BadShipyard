@@ -78,8 +78,9 @@ public sealed class WearFeature(ShipDesign design) : Feature(design)
         if (detail.Level > 1) return;
         var rng = Rng.For(R.Seed, "repairs");
         int onHull = Geo.Round(R.Wear * (4 + R.Length)), onDeck = Geo.Round(R.Wear * (1 + R.Length * 0.4f));
-        if (R.Hull != HullKind.Raft) for (int i = 0; i < onHull; i++) HullBoard(parts.Hull, detail, rng);
-        if (detail.Close) for (int tries = onDeck * 8; tries > 0 && onDeck > 0; tries--) if (DeckBoard(parts.Hull, detail, rng)) onDeck--;
+        // Reeds are not mended with boards but tied anew.
+        if (R.Hull != HullKind.Raft && R.Cover != Cover.Reeds) for (int i = 0; i < onHull; i++) HullBoard(parts.Hull, detail, rng);
+        if (detail.Close && R.Cover is not (Cover.Reeds or Cover.Bamboo) && R.Layout != Layout.Covered && !Form.Bowl) for (int tries = onDeck * 8; tries > 0 && onDeck > 0; tries--) if (DeckBoard(parts.Hull, detail, rng)) onDeck--;
     }
 
     private Vector3 Odd(Rng rng) => rng.Index(5) switch
@@ -95,11 +96,14 @@ public sealed class WearFeature(ShipDesign design) : Feature(design)
         int side = rng.Chance(0.5f) ? 1 : -1;
         float t = rng.Range(0.12f, 0.88f), length = BoardLength(rng), width = BoardWidth(rng), tilt = rng.Signed() * 0.07f, high = rng.Value();
         var color = Odd(rng);
+        // A skin is patched with skin, and a patch is not as long as a board.
+        bool soft = R.Cover != Cover.Planks;
+        if (soft) (length, width, color) = (length * 0.5f, width * 1.7f, Colors.Hull * (0.55f + 0.6f * MathF.Abs(tilt) / 0.07f));
         float z = Form.Point(t, 0.8f).Z, rail = Form.RailAt(z), top = D.Cabin is null ? rail - 0.09f - width : D.DeckY(z) - 0.14f - width, low = 0.04f + width / 2;
         if (top <= low) return;
         float y = Geo.Lerp(low, top, high);
         // Lapped planks stand out by up to three centimetres, and the board lies over them.
-        float lift = Thick + (R.Clinker ? 0.03f : 0.004f);
+        float lift = soft ? 0.012f : Thick + (R.Clinker ? 0.03f : 0.004f);
         int pieces = detail.Close ? 3 : 1;
         var rings = new List<Vector3[]>();
         for (int i = 0; i <= pieces; i++)
@@ -112,7 +116,7 @@ public sealed class WearFeature(ShipDesign design) : Feature(design)
             rings.Add([.. new[] { p, p + out_, q + out_, q }.Select(v => v with { X = v.X * side })]);
         }
         b.With(color, Atlas.Timber).Loft(rings, [true, true, true, false]);
-        if (!detail.Close || detail.Quality < 0.25f) return;
+        if (!detail.Close || detail.Quality < 0.25f || soft) return;
         b.With(Iron * 0.8f, Atlas.Metal);
         foreach (int end in new[] { 0, pieces })
             foreach (float up in new[] { 0.25f, 0.75f })

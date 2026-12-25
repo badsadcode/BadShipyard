@@ -46,10 +46,12 @@
     </Border>
 
     <Border Grid.Row="1" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
-      <Grid RowDefinitions="Auto,*">
-        <StackPanel Margin="12,0,16,8">
-          <TextBlock Classes="group" Text="Start from" />
-          <UniformGrid x:Name="PresetGrid" Columns="3" Margin="-3,0" />
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="4*" MinHeight="120" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="5*" MinHeight="140" /></Grid.RowDefinitions>
+        <TextBlock Classes="group" Text="Start from" Margin="12,12,16,4" />
+        <ScrollViewer x:Name="PresetScroll" Grid.Row="1"><StackPanel x:Name="PresetList" Margin="9,0,16,4" /></ScrollViewer>
+        <GridSplitter Grid.Row="2" Height="5" ResizeDirection="Rows" Background="{StaticResource Line}" ToolTip.Tip="Drag for more boats or more settings" />
+        <StackPanel Grid.Row="3" Margin="12,0,16,8">
           <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,10,0,0">
             <TextBlock Text="Seed" VerticalAlignment="Center" Margin="0,0,10,0" />
             <NumericUpDown x:Name="SeedBox" Grid.Column="1" Minimum="0" Maximum="999999999" FormatString="0" ShowButtonSpinner="False" MinWidth="0" VerticalContentAlignment="Center" />
@@ -58,7 +60,7 @@
           </Grid>
           <Button x:Name="SurpriseButton" Content="Surprise me" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,8,0,0" ToolTip.Tip="Ctrl+Shift+R. Random settings too, except the locked ones" />
         </StackPanel>
-        <ScrollViewer Grid.Row="1"><app:ParameterPanel x:Name="Parameters" Margin="12,0,16,14" /></ScrollViewer>
+        <ScrollViewer Grid.Row="4"><app:ParameterPanel x:Name="Parameters" Margin="12,0,16,14" /></ScrollViewer>
       </Grid>
     </Border>
 

@@ -4,12 +4,15 @@ using System.Text.Json.Serialization;
 
 namespace BadShipyard.Core;
 
-/// <summary>How the body is made: planks on round frames, a flat bottom with hard corners, one hollowed trunk, or logs tied together.</summary>
-public enum HullKind { Round, FlatBottom, Dugout, Raft }
-/// <summary>What is above the bottom boards: nothing, a deck with a cabin under it, or one level deck from end to end.</summary>
-public enum Layout { Open, Cabin, Flat }
+/// <summary>How the body is made: planks on round frames, a flat bottom with hard corners, one hollowed trunk, logs tied together, or a round bowl.</summary>
+public enum HullKind { Round, FlatBottom, Dugout, Raft, Bowl }
+/// <summary>What the body is made of. Bark and hide are stretched over thin ribs, reeds are tied into bundles; bamboo is for rafts.</summary>
+public enum Cover { Planks, Bark, Hide, Reeds, Bamboo }
+/// <summary>What is above the bottom boards: nothing, a deck with a cabin under it, one level deck from end to end, or a closed skin with a hole for one person.</summary>
+public enum Layout { Open, Cabin, Flat, Covered }
 public enum Rig { None, Square, Gaff }
-public enum Steering { None, Tiller, Wheel, SteeringOar, Sweep }
+/// <summary>What moves or steers the ship from the stern. A pole does both, where the water is shallow.</summary>
+public enum Steering { None, Tiller, Wheel, SteeringOar, Sweep, Pole }
 public enum Figurehead { BySeed, None, Curl, Dragon, Ferro }
 /// <summary>Things that stand on the floor.</summary>
 public enum Load { None, Cargo, Fishing }
@@ -29,6 +32,7 @@ public sealed record ShipRecipe
 
     // Hull
     public HullKind Hull { get; init; }
+    public Cover Cover { get; init; }
     public float Length { get; init; } = 4.4f;
     public float Beam { get; init; } = 1.55f;
     /// <summary>Depth of the hull body under water, without the keel.</summary>
@@ -67,6 +71,10 @@ public sealed record ShipRecipe
     public bool Ramps { get; init; }
     public bool Awning { get; init; }
     public Load Load { get; init; }
+    /// <summary>A rope from shore to shore over pulleys along the side, on a level deck.</summary>
+    public bool Cable { get; init; }
+    /// <summary>Loops of rope along the sides for people in the water.</summary>
+    public bool Lifelines { get; init; }
 
     // Rig and gear
     public Rig Rig { get; init; } = Rig.None;

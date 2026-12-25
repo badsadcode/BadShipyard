@@ -11,7 +11,11 @@ public sealed class DeckFeature(ShipDesign design) : Feature(design)
         if (d.Cabin is not null || d.R.Thwarts == 0) return [];
         var floor = d.Decks[0];
         float y = floor.Height(0) + 0.27f, aft = floor.Z0 + 0.09f * d.R.Length, fore = floor.Z1 - 0.13f * d.R.Length;
-        int n = d.R.Thwarts;
+        // A long trunk is filled up to its ends.
+        if (d.R.Hull == HullKind.Dugout) (aft, fore) = (floor.Z0 + MathF.Min(0.09f * d.R.Length, 0.7f), floor.Z1 - MathF.Min(0.13f * d.R.Length, 0.9f));
+        // More than six only where knees have room between them.
+        int n = Math.Min(d.R.Thwarts, Math.Max(6, (int)((fore - aft) / 0.7f) + 1));
+        while (n > 1 && (fore - aft) / (n - 1) < 0.4f) n--;
         return [.. Enumerable.Range(0, n).Select(i => (n == 1 ? d.MidZ : Geo.Lerp(aft, fore, i / (n - 1f)), y))];
     }
 
@@ -32,7 +36,7 @@ public sealed class DeckFeature(ShipDesign design) : Feature(design)
 
     public override void Describe(ShipStructure ship, Solids solids)
     {
-        foreach (var deck in D.Decks) solids.Cells(deck.Cells(deck.Id == "deck" ? 14 : 8), deck.Holes, (z, x) => new(x, deck.Height(z), z), Vector3.UnitY);
+        foreach (var deck in D.Decks) solids.Cells(deck.Cells(deck.Id == "deck" ? 14 : Form.Corner > 0 && R.Layout == Layout.Open ? 20 : 8), deck.Holes, (z, x) => new(x, deck.Height(z), z), Vector3.UnitY);
         foreach (var (z, y0, y1, facing) in Steps()) solids.Cells(StepCells(z, y0, y1), [], (y, x) => new(x, y, z), new(0, 0, facing));
         var benches = Thwarts(D);
         for (int i = 0; i < benches.Count; i++)

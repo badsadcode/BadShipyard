@@ -47,6 +47,9 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
     /// <summary>Stations of the ends that are flat: 0 for the stern, 1 for the bow.</summary>
     private IEnumerable<int> FlatEnds { get { if (Form.HasTransom) yield return 0; if (Form.HasFlatBow) yield return 1; } }
     private bool Dugout => R.Hull == HullKind.Dugout;
+    private bool Planked => R.Cover == Cover.Planks;
+    /// <summary>Bundles of reeds bulge out between the ropes that hold them, by this share of their width.</summary>
+    private const float Bulge = 0.3f;
 
     public override void Build(PartMeshes parts, Detail detail)
     {
@@ -54,13 +57,20 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
         BuildShell(b, detail);
         Inside(b, detail);
         Backbone(b, detail);
-        Rail(b, detail);
-        if (detail.Close && !Dugout) Frames(b, detail);
+        // A closed deck has no rail, and reeds have a bundle there.
+        if (R.Layout != Layout.Covered && R.Cover != Cover.Reeds) Rail(b, detail);
+        if (detail.Close && !Dugout && R.Layout != Layout.Covered && R.Cover != Cover.Reeds) Frames(b, detail);
     }
 
     // ---------------------------------------------------------------- outer planking
 
-    private static float[] Stations(int count) => [.. Enumerable.Range(0, count + 1).Select(i => { float t = i / (float)count; return Geo.Lerp(t, 0.5f - 0.5f * MathF.Cos(t * MathF.PI), 0.45f); })];
+    // Closer together at the ends; around a bowl at equal angles.
+    private float[] Stations(int count) => [.. Enumerable.Range(0, count + 1).Select(i => { float t = i / (float)count; return Geo.Lerp(t, 0.5f - 0.5f * MathF.Cos(t * MathF.PI), Form.Bowl ? 1 : 0.45f); })];
+
+    /// <summary>Girths of the lengthwise edges of the skin at a level of detail.</summary>
+    internal float[] Edges(Detail detail) => Lines(detail).Edges;
+    /// <summary>How many rows of faces make one bundle of reeds.</summary>
+    internal static int PerBundle(Detail detail) => detail.Level switch { 0 => detail.Quality > 0.5f ? 4 : 2, 1 => 2, _ => 1 };
 
     /// <summary>Girths of the edges between the planks amidships, and how many planks lie under the paint line.</summary>
     private (float[] Edges, int Painted) Lines(Detail detail)
@@ -68,10 +78,36 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
         // A shallow round bottom needs its curve even from afar, or the floor comes through it.
         int least = R.Draft < 0.3f && Form.Corner == 0 && !R.Clinker ? 5 : 3;
         int rows = detail.Level switch { 0 => R.Clinker ? R.Strakes : Math.Max(4, Geo.Round(R.Strakes * Geo.Lerp(0.5f, 1, detail.Quality))), 1 => Math.Max(least, (R.Strakes + 1) / 2), _ => least };
+        if (R.Cover == Cover.Reeds) rows = R.Strakes * PerBundle(detail);
         var edges = Form.StrakeEdges(rows);
+        if (!Planked) return (edges, 0);
         int painted = Enumerable.Range(1, rows).Count(j => Form.Point(0.5f, edges[j]).Y < BootTop + 0.02f);
         if (Form.Corner > 0) painted = Math.Clamp(painted, Array.IndexOf(edges, Form.Corner) + 1, rows - 1);
+        if (detail.Level > 0 && !Colors.Decorated && D.Cabin is null) KeepTop(ref edges, ref painted);
         return (edges, painted);
+    }
+
+    /// <summary>The top plank has its own colour. It stays as narrow as it is close up, or the whole side would change colour with the distance.</summary>
+    private void KeepTop(ref float[] edges, ref int painted)
+    {
+        var near = Lines(new Detail(0, 1, false));
+        float top = Girth(near, 0.5f, near.Edges.Length - 2);
+        if (Form.Corner > 0)
+        {
+            // Bottom, painted side, side, top plank.
+            float line = MathF.Max(Form.GirthAt(0.5f, BootTop), Form.Corner + 0.03f);
+            if (top < line + 0.03f) return;
+            edges = [.. edges.TakeWhile(u => u <= Form.Corner), line, top, 1];
+            painted = edges.Length - 3;
+        }
+        else
+        {
+            if (top > edges[^3] + 0.02f) edges[^2] = top;
+            // The painted bottom ends where it does close up.
+            int k = Math.Max(1, painted);
+            float line = near.Painted > 0 ? near.Edges[near.Painted] : 0;
+            if (k < edges.Length - 2 && line > edges[k - 1] + 0.02f && line < edges[k + 1] - 0.02f) (edges[k], painted) = (line, k);
+        }
     }
 
     /// <summary>Flush planks end exactly at the painted waterline. Overlapping ones keep their run, and the lowest are tarred.</summary>
@@ -86,10 +122,13 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
             int bottom = Array.IndexOf(edges, corner);
             if (j <= bottom) return edges[j];
             line = MathF.Max(line, corner + 0.03f);
-            return j <= painted ? Geo.Lerp(corner, line, (j - bottom) / (float)(painted - bottom)) : Geo.Lerp(line, 1, (j - painted) / (float)(rows - painted));
+            return j <= painted ? Geo.Lerp(corner, line, (j - bottom) / (float)(painted - bottom)) : Geo.Lerp(line, 1, Even(edges) ? (j - painted) / (float)(rows - painted) : (edges[j] - edges[painted]) / (1 - edges[painted]));
         }
         return j <= painted ? line * edges[j] / edges[painted] : Geo.Lerp(line, 1, (edges[j] - edges[painted]) / (1 - edges[painted]));
     }
+
+    /// <summary>Whether the planks of the side are equally wide, as they are close up.</summary>
+    private static bool Even(float[] edges) => MathF.Abs(edges[^1] - 2 * edges[^2] + edges[^3]) < 1e-3f;
 
     /// <summary>The outer skin with the flat stern: closed everywhere below the rail.</summary>
     public void BuildShell(MeshBuilder b, Detail detail)
@@ -107,6 +146,7 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
             {
                 float t = ts[i], u = Girth(lines, t, j), fade = (Form.HasFlatBow ? 1 : Geo.Smooth((1 - t) / 0.07f)) * (Form.HasTransom ? 1 : Geo.Smooth(t / 0.07f));
                 top[j, i] = Form.Point(t, u);
+                if (R.Cover == Cover.Reeds) top[j, i] += Form.Normal(t, u) * fade * Bulge * MathF.Sin(MathF.PI * (j % PerBundle(detail)) / PerBundle(detail)) * Form.GirthLength / R.Strakes;
                 var push = j == 0 ? Vector3.Zero : Form.Normal(t, u) * lap * fade;
                 if (i == 0 || i == n - 1 && Form.HasFlatBow) push.Z = 0;
                 low[j, i] = top[j, i] + push;
@@ -120,6 +160,13 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
             var (band, v0, v1) = Planks(j, Vector3.Distance(Form.Point(0.5f, edges[j]), Form.Point(0.5f, edges[j + 1])), R.Clinker);
             // One trunk has one grain, without seams.
             if (Dugout) (band, v0, v1) = (Atlas.Timber, (rows - 1 - j) / (float)rows, (rows - j) / (float)rows);
+            if (!Planked)
+            {
+                (band, v0, v1) = (R.Cover == Cover.Hide ? Atlas.Paint : Atlas.Timber, (rows - 1 - j) / (float)rows, (rows - j) / (float)rows);
+                color = under ? Colors.Below : Colors.Hull;
+            }
+            // It is dark between two bundles.
+            float Shade(int row) => R.Cover == Cover.Reeds && PerBundle(detail) > 1 && (j + row) % PerBundle(detail) == 0 ? 0.62f : 1;
             b.With(color, band);
             for (int side = 1; side >= -1; side -= 2)
             {
@@ -131,7 +178,7 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
                     (ledge[i, 0], ledge[i, 1]) = (Side(top[j, i], side), Side(low[j, i], side));
                 }
                 float shift = j * 1.7f + side;
-                b.Grid(strip, (i, k) => band.Uv(strip[i, 0].Z + shift, k == 0 ? v1 : v0), side > 0, (i, k) => D.Aged(color, strip[i, k].Y));
+                b.Grid(strip, (i, k) => band.Uv(strip[i, 0].Z + shift, k == 0 ? v1 : v0), side > 0, (i, k) => D.Aged(Planked ? color : Vector3.Lerp(Colors.Below, color, Geo.Smooth(strip[i, k].Y / 0.12f)) * Shade(k), strip[i, k].Y));
                 if (lap > 0 && j > 0) b.Grid(ledge, (i, k) => band.Uv(ledge[i, 0].Z, v1), side > 0, (_, _) => color * 0.5f);
             }
         }
@@ -169,7 +216,7 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
     private Vector3 Inner(float t, float y)
     {
         var p = Form.PointAtHeight(t, y);
-        return p with { X = MathF.Max(0, p.X - Form.Wall) };
+        return Form.Inward(p, Form.Wall);
     }
 
     /// <summary>The same for collision. Where a flat bottom rises to the end, the side starts at its corner and not at the keel.</summary>
@@ -180,6 +227,8 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
     {
         float rail = Form.RailY(t);
         if (D.Cabin is not null) return D.DeckY(Form.Point(t, 1).Z) - 0.06f;
+        // A bowl keeps its height all around.
+        if (Form.Bowl) return D.Decks[0].Height(0) - 0.05f;
         float bottom = Form.Point(t, Geo.Bisect(0, 1, u => Form.Point(t, u).X >= Form.Wall)).Y + 0.01f;
         // Near the ends of a floor the planking goes on below it, so that nothing opens up at the steps.
         float spare = R.Length / 14;
@@ -201,6 +250,13 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
             float low = InnerLow(ts[i]), rail = Form.RailY(ts[i]);
             for (int j = 0; j <= rows; j++) p[i, j] = Inner(ts[i], Geo.Lerp(low, rail, j / (float)rows));
         }
+        if (!Planked || Form.Corner > 0 && R.Layout == Layout.Open || detail.Level > 1 && D.Cabin is null)
+        {
+            // Where the bottom is narrow a keel closes it. Under a skin there is none, a flat bottom is wider than its keel, and from afar the planking is too coarse to meet it.
+            var bottom = new Vector3[ts.Length, 2];
+            for (int i = 0; i < ts.Length; i++) (bottom[i, 0], bottom[i, 1]) = (Geo.Mirror(p[i, 0]), p[i, 0]);
+            b.With(Colors.Inside * 0.7f, Atlas.Timber).Grid(bottom, (i, k) => Atlas.Timber.Uv(bottom[i, 0].Z, k), false);
+        }
         float width = (R.Freeboard - InnerLow(0.5f)) / rows;
         b.Band = Atlas.Boards;
         for (int side = 1; side >= -1; side -= 2)
@@ -210,7 +266,7 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
             {
                 for (int i = 0; i < ts.Length; i++) (grid[i, 0], grid[i, 1]) = (Side(p[i, j], side), Side(p[i, j + 1], side));
                 var (band, v0, v1) = Planks(j + 2, width, false);
-                if (Dugout) (band, v0, v1) = (Atlas.Timber, (rows - 1 - j) / (float)rows, (rows - j) / (float)rows);
+                if (Dugout || !Planked) (band, v0, v1) = (Atlas.Timber, (rows - 1 - j) / (float)rows, (rows - j) / (float)rows);
                 // Darker towards the floor, where less sky gets in.
                 float Light(int row) => Geo.Lerp(0.74f, 1, (j + row) / (float)rows);
                 b.Grid(grid, (i, k) => band.Uv(grid[i, 0].Z, k == 0 ? v1 : v0), side < 0, (_, k) => Colors.Inside * Light(k));
@@ -234,9 +290,9 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
     // ---------------------------------------------------------------- keel, stems, rail, frames
 
     /// <summary>Width of the keel and stems.</summary>
-    public static float KeelWidth(ShipRecipe r) => Math.Clamp(0.05f + 0.0075f * r.Length, 0.07f, 0.26f);
+    public static float KeelWidth(ShipRecipe r) => r.Cover is Cover.Bark or Cover.Hide ? 0.018f + 0.003f * r.Length : Math.Clamp(0.05f + 0.0075f * r.Length, 0.07f, 0.26f);
     /// <summary>How far the stems stand out from the planking.</summary>
-    public static float StemDepth(ShipRecipe r) => Math.Clamp(0.05f + 0.008f * r.Length, 0.07f, 0.26f);
+    public static float StemDepth(ShipRecipe r) => r.Cover is Cover.Bark or Cover.Hide ? 0.012f + 0.002f * r.Length : Math.Clamp(0.05f + 0.008f * r.Length, 0.07f, 0.26f);
 
     /// <summary>Lowest point of the keel at a station.</summary>
     public float KeelBottom(float t)
@@ -251,7 +307,11 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
     /// <summary>Keel and stems, or the length of them between two stations.</summary>
     internal void Backbone(MeshBuilder b, Detail detail, float from = 0, float to = 1)
     {
+        // Neither a bowl nor a boat of reeds has a keel.
+        if (Form.Bowl || R.Cover == Cover.Reeds) return;
         float width = KeelWidth(R), depth = StemDepth(R);
+        // Bark and hide are drawn over the wood at the ends.
+        var wood = Planked ? Colors.Trim : Colors.Hull * 0.8f;
         int along = Math.Max(4, detail.Stations(R.Length) / 2), up = detail.Level switch { 0 => detail.Between(4, 9), 1 => 4, _ => 2 };
         var rings = new List<Vector3[]>();
         // Stems that curve a lot follow the edges of the planking, or a gap opens between the two from afar.
@@ -271,8 +331,8 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
             Ring(p with { Y = MathF.Min(p.Y + width, Form.Point(t, Geo.Bisect(0, 1, u => Form.Point(t, u).X >= width * 0.55f)).Y) + 0.004f }, new Vector3(0, bottom, aft ? Form.SternZ(bottom) : t == 1 ? p.Z + (Form.HasFlatBow ? 0 : depth * 0.5f) : t == 0 ? p.Z - depth * 0.5f : p.Z));
         }
         if (to == 1 && !Form.HasFlatBow) foreach (float u in Heights(1)) Post(1, u);
-        b.With(Colors.Trim, Atlas.Timber);
-        b.Loft(rings, null, true, true, i => D.Aged(rings[i][2].Y < 0.02f ? Colors.Below : Colors.Trim, rings[i][2].Y));
+        b.With(wood, Atlas.Timber);
+        b.Loft(rings, null, true, true, i => D.Aged(rings[i][2].Y < 0.02f ? Colors.Below : wood, rings[i][2].Y));
 
         void Ring(Vector3 inner, Vector3 outer)
         {
@@ -299,6 +359,11 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
             var rings = ts.Select(t =>
             {
                 var p = Form.Point(t, 1);
+                if (Form.Bowl)
+                {
+                    Vector3 o = Form.Inward(p, -lip), n = Form.Inward(p, Form.Wall + lip * 0.6f);
+                    return new[] { Side(o with { Y = p.Y - high * 1.6f }, side), Side(o with { Y = p.Y + high }, side), Side(n with { Y = p.Y + high }, side), Side(n with { Y = p.Y - high * 1.6f }, side) };
+                }
                 float outer = p.X + lip, inner = MathF.Max(-0.005f, p.X - Form.Wall - lip * 0.6f), y0 = p.Y - high * 1.6f, y1 = p.Y + high;
                 return new[] { Side(new(outer, y0, p.Z), side), Side(new(outer, y1, p.Z), side), Side(new(inner, y1, p.Z), side), Side(new(inner, y0, p.Z), side) };
             }).ToList();
@@ -336,11 +401,14 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
         if (detail.Quality < 0.12f) return;
         bool deck = D.Cabin is not null;
         float every = (deck ? 1.15f : R.Length < 9 ? 0.45f : 0.95f) / Geo.Lerp(0.55f, 1, detail.Quality), thick = Math.Clamp(0.025f + R.Length * 0.0025f, 0.03f, 0.075f);
+        // Thin ribs close together carry a skin; bark has so many that they nearly touch.
+        if (!Planked) (every, thick) = ((R.Cover == Cover.Bark ? 0.17f : 0.3f) / Geo.Lerp(0.45f, 1, detail.Quality), R.Cover == Cover.Bark ? 0.016f : 0.02f);
+        float wide = R.Cover == Cover.Bark ? 0.05f : thick;
         int segments = deck ? 1 : detail.Between(1, 4), count = Math.Max(3, Geo.Round(R.Length * 0.84f / every));
         b.With((deck ? Colors.Trim : Colors.Inside) * 0.86f, Atlas.Timber);
         for (int k = 0; k <= count; k++)
         {
-            float t = Geo.Lerp(0.07f, 0.92f, k / (float)count), low = InnerLow(t), high = Form.RailY(t) - 0.01f;
+            float t = Form.Bowl ? 0.5f - 0.5f * MathF.Cos(MathF.PI * Geo.Lerp(0.12f, 0.88f, k / (float)count)) : Geo.Lerp(0.07f, 0.92f, k / (float)count), low = InnerLow(t), high = Form.RailY(t) - 0.01f;
             if (Inner(t, Geo.Lerp(low, high, 0.7f)).X < thick * 2 || high - low < 0.1f) continue;
             for (int side = 1; side >= -1; side -= 2)
             {
@@ -348,7 +416,12 @@ public sealed class HullFeature(ShipDesign design) : Feature(design)
                 {
                     var p = Inner(t, Geo.Lerp(low, high, i / (float)segments));
                     float inside = MathF.Max(0, p.X - thick);
-                    return new[] { Side(p with { X = p.X + 0.01f, Z = p.Z - thick / 2 }, side), Side(p with { X = inside, Z = p.Z - thick / 2 }, side), Side(p with { X = inside, Z = p.Z + thick / 2 }, side), Side(p with { X = p.X + 0.01f, Z = p.Z + thick / 2 }, side) };
+                    if (Form.Bowl)
+                    {
+                        Vector3 q = Form.Inward(p, thick), across = Geo.Safe(Vector3.Cross(p - q, Vector3.UnitY), Vector3.UnitZ) * wide / 2;
+                        return new[] { Side(p + across, side), Side(q + across, side), Side(q - across, side), Side(p - across, side) };
+                    }
+                    return new[] { Side(p with { X = p.X + 0.01f, Z = p.Z - wide / 2 }, side), Side(p with { X = inside, Z = p.Z - wide / 2 }, side), Side(p with { X = inside, Z = p.Z + wide / 2 }, side), Side(p with { X = p.X + 0.01f, Z = p.Z + wide / 2 }, side) };
                 }).ToList();
                 b.Loft(rings, [true, true, true, false], false, false);
             }

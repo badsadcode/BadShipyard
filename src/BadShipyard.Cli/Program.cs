@@ -33,7 +33,13 @@ static int Run(string[] args)
     var a = new Arguments(args);
     switch (a.Word(0))
     {
-        case "presets": foreach (var p in ShipPreset.All) Console.WriteLine($"{p.Id,-16}{p.About}"); return a.Done();
+        case "presets":
+            foreach (var group in ShipPreset.All.GroupBy(p => p.Group))
+            {
+                Console.WriteLine(group.Key);
+                foreach (var p in group) Console.WriteLine($"  {p.Id,-16}{p.About}");
+            }
+            return a.Done();
         case "settings":
             foreach (var p in ShipParameters.Numbers) Console.WriteLine($"{p.Key,-16}{p.Min} to {p.Max,-8}{p.Help}");
             foreach (var p in ShipParameters.Choices) Console.WriteLine($"{p.Key,-16}{string.Join("|", p.Options.Select(o => o.Id == "" ? "\"\"" : o.Id))}  {p.Help}");

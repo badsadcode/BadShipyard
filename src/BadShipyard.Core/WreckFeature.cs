@@ -29,8 +29,10 @@ public sealed class WreckFeature : Feature
     private readonly int _lee;
     private readonly float _loss;
     private readonly ulong _weed;
-    private bool Bones => R.Wreck == Wreck.Skeleton;
-    private float Plank => Math.Clamp(0.014f + R.Length * 0.0016f, 0.018f, 0.055f);
+    /// <summary>Reeds hold together without ribs, so nothing but a torn body of bundles can be left of them.</summary>
+    private bool Reeds => R.Cover == Cover.Reeds;
+    private bool Bones => R.Wreck == Wreck.Skeleton && !Reeds;
+    private float Plank => Reeds ? Form.Wall * 0.55f : Math.Clamp(0.014f + R.Length * 0.0016f, 0.018f, 0.055f);
 
     public WreckFeature(ShipDesign design) : base(design)
     {
@@ -39,6 +41,7 @@ public sealed class WreckFeature : Feature
         _lee = rng.Chance(0.5f) ? 1 : -1;
         // R.Wear runs from 0.5 to 1 here.
         _loss = R.Wreck switch { Wreck.Skeleton => 0.42f + 0.4f * R.Wear, Wreck.Broken => 0.02f + 0.3f * R.Wear, _ => 0.3f * R.Wear - 0.04f };
+        if (Reeds && R.Wreck == Wreck.Skeleton) _loss = 0.2f + 0.25f * R.Wear;
         for (int i = 0; i < 2 + Geo.Round(R.Length / 9); i++)
             _hits.Add(new(i % 3 == 2 ? _lee : -_lee, rng.Range(0.15f, 0.85f), rng.Range(0.4f, 0.85f), rng.Range(0.04f, 0.085f), rng.Range(0.12f, 0.26f)));
 
@@ -100,13 +103,14 @@ public sealed class WreckFeature : Feature
         {
             b.Transform = piece.At;
             Skin(b, detail, piece);
-            Ribs(b, detail, piece);
+            if (!Reeds) Ribs(b, detail, piece);
             new HullFeature(D).Backbone(b, detail, piece.From, piece.To);
             if (piece.From == 0 && Form.HasTransom) End(b, detail, 0);
             if (piece.To == 1 && Form.HasFlatBow) End(b, detail, 1);
             var head = new StemheadFeature(D);
             if (piece.To == 1) head.BuildHead(b, detail, true);
             if (piece.From == 0) head.BuildHead(b, detail, false);
+            if (Reeds) foreach (bool bow in new[] { true, false }) if (bow ? piece.To == 1 : piece.From == 0) new CoverFeature(D).Tip(b, detail, bow);
             Decks(b, detail, piece);
         }
         b.Transform = Matrix4x4.Identity;
@@ -244,12 +248,15 @@ public sealed class WreckFeature : Feature
     {
         var edges = Form.StrakeEdges(R.Strakes);
         var rng = Rng.For(R.Seed, t == 0 ? "wreck stern" : "wreck bow");
+        bool gone = false;
         for (int j = 0; j < R.Strakes; j++)
         {
             bool lost = rng.Chance(Loss(0.5f, edges[j]) * 1.2f), snapped = rng.Chance(0.25f);
             float reach = snapped ? rng.Range(-0.5f, 0.6f) : 1, slant = snapped ? rng.Range(0.05f, 0.2f) : 0, tone = 1 + rng.Signed() * 0.14f;
             Vector3 low = Form.Point(t, edges[j]), high = Form.Point(t, edges[j + 1]), ahead = new(0, 0, Plank * (t == 0 ? 1.5f : -1.5f));
-            if (lost || high.X < 0.03f) continue;
+            // Without sides a board needs the one below it.
+            gone |= lost && Bones && Form.Corner > 0;
+            if (lost || gone || high.X < 0.03f) continue;
             Vector3[] Ring(float x, float skew) => [low with { X = low.X * x }, high with { X = high.X * (x - skew) }, high with { X = high.X * (x - skew), Z = high.Z + ahead.Z }, low with { X = low.X * x, Z = low.Z + ahead.Z }];
             b.With(D.Aged(high.Y < 0.09f ? Colors.Below : Colors.Hull, high.Y) * tone, Atlas.Timber);
             b.Loft([Ring(-1, 0), Ring(reach, slant)], [true, detail.Close, true, detail.Close], detail.Close, detail.Close);

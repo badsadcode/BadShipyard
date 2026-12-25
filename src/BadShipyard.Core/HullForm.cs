@@ -20,7 +20,8 @@ public sealed class HullForm
         _r = recipe;
         _half = recipe.Beam / 2;
         _keelBow = KeelY(1); _keelStern = KeelY(0); _railBow = RailY(1); _railStern = RailY(0);
-        Wall = Math.Clamp(0.022f + recipe.Length * 0.0055f, 0.035f, 0.13f);
+        // Bundles of reeds are as thick as an arm is long; skin and bark need no more than their ribs.
+        Wall = recipe.Cover switch { Cover.Reeds => Math.Clamp(recipe.Beam * 0.11f, 0.08f, 0.3f), Cover.Bark or Cover.Hide => Math.Clamp(0.016f + recipe.Length * 0.003f, 0.02f, 0.06f), _ => Math.Clamp(0.022f + recipe.Length * 0.0055f, 0.035f, 0.13f) };
     }
 
     /// <summary>Thickness of the planking with its frames.</summary>
@@ -31,6 +32,8 @@ public sealed class HullForm
     /// <summary>The girth of the hard corner between bottom and side, or 0 if the hull is round.</summary>
     public float Corner => _r.Hull == HullKind.FlatBottom ? Bend : 0;
     private bool Box => _r.Hull == HullKind.Raft;
+    /// <summary>Round seen from above.</summary>
+    public bool Bowl => _r.Hull == HullKind.Bowl;
 
     /// <summary>Height of the rail, the upper edge of the hull.</summary>
     public float RailY(float t)
@@ -43,13 +46,24 @@ public sealed class HullForm
     public float KeelY(float t)
     {
         float s = 2 * t - 1;
+        if (Bowl) return -_r.Draft;
         return -_r.Draft * (1 - (s > 0 ? _r.RockerBow : _r.RockerStern) * MathF.Pow(MathF.Abs(s), 2.8f));
     }
 
-    public float StemZ(float y) => _r.Length / 2 - _r.BowRake * MathF.Pow(1 - Geo.Clamp01((y - _keelBow) / (_railBow - _keelBow)), HasFlatBow ? 1 : _r.BowCurve);
+    /// <summary>A bowl has the same outline at every height, only smaller, so it is as round along the ship as it is across.</summary>
+    private float Round(float y)
+    {
+        float h = Geo.Clamp01((y + _r.Draft) / (_r.Freeboard + _r.Draft));
+        var (p1, p2) = Section(0.5f);
+        float u = h >= 1 ? 1 : Geo.Bisect(0, 1, v => Bezier(p1.Y, p2.Y, v) >= h);
+        return _r.Length / 2 * MathF.Max(0.02f, Bezier(p1.X, p2.X, u));
+    }
+
+    public float StemZ(float y) => Bowl ? Round(y) : _r.Length / 2 - _r.BowRake * MathF.Pow(1 - Geo.Clamp01((y - _keelBow) / (_railBow - _keelBow)), HasFlatBow ? 1 : _r.BowCurve);
 
     public float SternZ(float y)
     {
+        if (Bowl) return -Round(y);
         float h = (y - _keelStern) / (_railStern - _keelStern);
         // A transom is flat, and the rudder's straight axis goes on below it.
         return HasTransom ? -_r.Length / 2 + _r.SternRake * (1 - h) : -_r.Length / 2 + _r.SternRake * MathF.Pow(1 - Geo.Clamp01(h), _r.BowCurve);
@@ -59,12 +73,14 @@ public sealed class HullForm
     {
         float s = 2 * t - 1, n = 1.7f + 1.9f * _r.Fullness;
         if (Box) return 1;
+        if (Bowl) return MathF.Sqrt(MathF.Max(0, 1 - s * s));
         return 1 - (s < 0 ? 1 - _r.Transom : 1 - _r.BowWidth) * MathF.Pow(MathF.Abs(s), n);
     }
 
     private (Vector2 P1, Vector2 P2) Section(float t)
     {
         float s = 2 * t - 1, w = MathF.Pow(MathF.Abs(s), 2.2f) * (1 - 0.55f * (s < 0 ? _r.Transom : _r.BowWidth));
+        if (Bowl) w = 0;
         float reach = 0.5f + 0.45f * _r.Bilge;
         var p1 = Vector2.Lerp(new(reach, _r.Deadrise * 0.55f * reach), new(0.2f, 0.32f), w);
         var p2 = Vector2.Lerp(new(1.02f - _r.Flare * 0.4f, 0.5f - 0.28f * _r.Bilge), new(0.58f - _r.Flare * 0.1f, 0.74f), w);
@@ -122,6 +138,9 @@ public sealed class HullForm
         if (t is < 0 or > 1 || y < KeelY(t)) return 0;
         return Point(t, GirthAt(t, y)).X;
     }
+
+    /// <summary>A point moved into the ship, straight across; in a bowl towards the middle.</summary>
+    public Vector3 Inward(Vector3 p, float by) => Bowl ? new(p.X * MathF.Max(0, 1 - by / _half), p.Y, p.Z * MathF.Max(0, 1 - by * 2 / _r.Length)) : p with { X = MathF.Max(0, p.X - by) };
 
     /// <summary>Half the room between the planks.</summary>
     public float Inside(float z, float y) => MathF.Max(0, HalfBreadth(z, y) - Wall);

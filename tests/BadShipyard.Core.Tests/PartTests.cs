@@ -38,13 +38,26 @@ public class PartTests
     [InlineData("fishing-boat", "steer sail_raise sail_swing jib_raise anchor_drop")]
     [InlineData("ferry", "ramp_bow ramp_stern row_port row_starboard")]
     [InlineData("barge", "steer anchor_drop")]
+    [InlineData("jolly-boat", "steer row_port row_starboard anchor_drop")]
+    [InlineData("longboat", "steer sail_raise sail_swing jib_raise row_port row_starboard anchor_drop")]
+    [InlineData("whaleboat", "steer row_port row_starboard")]
+    [InlineData("mokoro", "pole")]
+    [InlineData("punt", "pole")]
+    [InlineData("reed-boat", "pole")]
+    [InlineData("bamboo-raft", "pole")]
+    [InlineData("waka", "row_port row_starboard")]
+    [InlineData("cable-ferry", "haul ramp_bow ramp_stern")]
+    [InlineData("sampan", "steer scull")]
+    [InlineData("kayak", "paddle")]
+    [InlineData("coracle", "row_port")]
+    [InlineData("gunboat", "steer sail_raise sail_swing jib_raise row_port row_starboard anchor_drop")]
     public void Ships_have_the_moving_parts_they_need(string preset, string controls) =>
         Assert.Superset(controls.Split(' ').ToHashSet(), Ships.Of(preset).Structure.Controls.Select(c => c.Id).ToHashSet());
 
     [Fact]
     public void Turning_the_helm_to_starboard_turns_the_rudder_blade_to_starboard()
     {
-        foreach (string preset in new[] { "sailing-dinghy", "longship", "sloop", "raft", "gondola", "fishing-boat", "barge" })
+        foreach (string preset in new[] { "sailing-dinghy", "longship", "sloop", "raft", "gondola", "fishing-boat", "barge", "jolly-boat", "whaleboat", "lifeboat", "karve", "timber-raft", "sampan", "wasen", "fishing-smack", "gunboat" })
         {
             var s = Ships.Of(preset).Structure;
             var pose = new Pose(s, new Dictionary<string, float> { ["steer"] = 1 });
@@ -77,7 +90,7 @@ public class PartTests
     [Fact]
     public void Paddles_and_sweeps_reach_the_water()
     {
-        foreach (var (preset, part, control) in new[] { ("canoe", "row_port", "row_port"), ("raft", "sweep", "scull"), ("gondola", "sweep", "scull") })
+        foreach (var (preset, part, control) in new[] { ("canoe", "row_port", "row_port"), ("raft", "sweep", "scull"), ("gondola", "sweep", "scull"), ("waka", "row_port", "row_port"), ("bark-canoe", "row_port", "row_port"), ("coracle", "row_port", "row_port"), ("kayak", "paddle", "paddle"), ("sampan", "sweep", "scull"), ("wasen", "sweep", "scull"), ("timber-raft", "sweep", "scull") })
         {
             var ship = Ships.Of(preset);
             var s = ship.Structure;
@@ -89,6 +102,63 @@ public class PartTests
                 return corners.Min(p => Vector3.Transform(p, at).Y);
             });
             Assert.True(lowest < -0.1f, $"{preset}: {lowest}");
+        }
+    }
+
+    [Theory, InlineData("punt"), InlineData("mokoro"), InlineData("reed-boat"), InlineData("bamboo-raft")]
+    public void A_pole_stays_on_the_ground_while_it_pushes_and_clear_of_the_hull(string preset)
+    {
+        var ship = Ships.Of(preset);
+        var bounds = ship.Lods[0].Meshes["pole"].Bounds;
+        float First(float t) => Vector3.Transform(new(0, bounds.Min.Y, 0), new Pose(ship.Structure, new Dictionary<string, float> { ["pole"] = t })["pole"]).Y;
+        for (int i = 0; i <= 11; i++) Assert.InRange(First(i / 20f), -1.55f, -1.25f);
+        Assert.True(First(0.8f) > -0.8f);
+        for (int i = 0; i <= 20; i++)
+        {
+            var at = new Pose(ship.Structure, new Dictionary<string, float> { ["pole"] = i / 20f })["pole"];
+            for (int k = 0; k <= 40; k++)
+            {
+                var p = Vector3.Transform(new(0, Geo.Lerp(bounds.Min.Y, bounds.Max.Y, k / 40f), 0), at);
+                var form = ship.Design.Form;
+                if (p.Y < 0) Assert.True(MathF.Abs(p.X) > form.HalfBreadth(p.Z, p.Y) - 0.01f, $"at {i / 20f}: {p}");
+            }
+        }
+    }
+
+    /// <summary>Looking straight down into an open boat one sees wood, not water.</summary>
+    [Theory, MemberData(nameof(Ships.Presets), MemberType = typeof(Ships))]
+    public void No_boat_has_a_hole_in_its_bottom(string preset)
+    {
+        var ship = Ships.Of(preset);
+        if (ship.Design.R.Hull == HullKind.Raft || ship.Design.Cabin is not null) return;
+        for (int level = 0; level < 3; level++)
+        {
+            var form = ship.Design.Form;
+            for (int i = 0; i <= 40; i++)
+            {
+                float z = Geo.Lerp(form.Point(0.12f, 1).Z, form.Point(0.88f, 1).Z, i / 40f);
+                foreach (float x in new[] { 0.003f, 0.03f, 0.08f, -0.05f })
+                {
+                    if (MathF.Abs(x) > form.Inside(z, form.RailAt(z)) - 0.03f) continue;
+                    // Faces that look down are not drawn for the one who looks from above.
+                    var faces = Faces(ship.Lods[level].Meshes["hull"], x, z);
+                    Assert.True(faces.Any(f => f.Up), $"level {level}, {x:F3} {z:F2} of {form.Point(0, 1).Z:F2}..{form.Point(1, 1).Z:F2}: {string.Join(" ", faces.OrderByDescending(f => f.Y).Take(5))}");
+                }
+            }
+        }
+
+        static List<(float Y, bool Up)> Faces(MeshData mesh, float x, float z)
+        {
+            var found = new List<(float, bool)>();
+            foreach (var (a, b, c) in mesh.Triangles())
+            {
+                float d = (b.Z - c.Z) * (a.X - c.X) + (c.X - b.X) * (a.Z - c.Z);
+                if (MathF.Abs(d) < 1e-9f) continue;
+                float u = ((b.Z - c.Z) * (x - c.X) + (c.X - b.X) * (z - c.Z)) / d, v = ((c.Z - a.Z) * (x - c.X) + (a.X - c.X) * (z - c.Z)) / d;
+                if (u < 0 || v < 0 || u + v > 1) continue;
+                found.Add((u * a.Y + v * b.Y + (1 - u - v) * c.Y, Vector3.Cross(b - a, c - a).Y > 0));
+            }
+            return found;
         }
     }
 }

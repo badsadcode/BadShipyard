@@ -238,7 +238,7 @@ public sealed class LoadFeature(ShipDesign design) : Feature(design)
                 // A heap with a wavy skin, and the floats of its headline on top.
                 b.With(color, Atlas.Rope);
                 Blob(b, new(0, i.High * 0.32f, 0), new(i.X, i.High * 0.62f, i.Z), detail.Close ? detail.Between(6, 10) : 5, detail.Close ? 5 : 3, 0.16f, i.Seed);
-                if (!detail.Close) break;
+                if (!fine) break;
                 for (int k = 0; k < 6; k++)
                 {
                     float a = k * 1.05f + 0.4f, far = 0.62f;
@@ -254,7 +254,7 @@ public sealed class LoadFeature(ShipDesign design) : Feature(design)
                     b.Box(new(-i.X, 0, s * i.Z - 0.012f), new(i.X, i.High, s * i.Z + 0.012f), false);
                 }
                 if (detail.Close)
-                    for (int k = 0; k < 7; k++)
+                    for (int k = 0; k < 7; k += fine ? 1 : 2)
                     {
                         float z = (k - 3) * i.Z * 0.26f, skew = rng.Signed() * 0.05f, x = rng.Signed() * 0.02f;
                         b.With(new Vector3(0.62f, 0.68f, 0.72f) * rng.Range(0.85f, 1.15f), Atlas.Metal).Tube([new(x - i.X * 0.8f, 0.13f, z), new(x - i.X * 0.3f, 0.145f, z + skew * 0.5f), new(x + i.X * 0.45f, 0.14f, z + skew), new(x + i.X * 0.6f, 0.14f, z + skew), new(x + i.X * 0.82f, 0.14f, z + skew)], n => n switch { 0 => 0.008f, 1 => 0.034f, 2 => 0.016f, 3 => 0.008f, _ => 0.024f }, 4, false);

@@ -86,7 +86,7 @@ public sealed class ShipDesign
                 R = R with { Layout = Layout.Open, Thwarts = R.Length < 9 ? 3 : 0 };
             }
         }
-        Decks = Cabin is { } cabin ? CabinDecks(cabin) : R.Hull == HullKind.Raft ? [RaftDeck()] : R.Layout == Layout.Flat ? [LevelDeck()] : OpenDecks();
+        Decks = Cabin is { } cabin ? CabinDecks(cabin) : R.Hull == HullKind.Raft ? [RaftDeck()] : R.Layout == Layout.Covered ? [Cockpit()] : R.Layout == Layout.Flat ? [LevelDeck()] : OpenDecks();
         if (R.Steering == Steering.SteeringOar && Form.HasTransom || R.Steering is Steering.Tiller or Steering.Wheel && !Form.HasTransom)
         {
             var fits = Form.HasTransom ? Steering.Tiller : Steering.SteeringOar;
@@ -125,11 +125,13 @@ public sealed class ShipDesign
     /// <summary>Every setting has its own range, but not every combination is a ship.</summary>
     private ShipRecipe Proportioned(ShipRecipe r)
     {
+        bool bowl = r.Hull == HullKind.Bowl;
+        r = r with { Length = bowl ? MathF.Min(r.Length, 3) : MathF.Max(r.Length, 3) };
         var fit = r with
         {
-            Beam = Math.Clamp(r.Beam, r.Length * 0.13f, MathF.Max(1, r.Length * 0.6f)), BowRake = MathF.Min(r.BowRake, r.Length * 0.28f), SternRake = MathF.Min(r.SternRake, r.Length * 0.22f),
+            Beam = bowl ? Math.Clamp(r.Beam, r.Length * 0.75f, r.Length) : Math.Clamp(r.Beam, r.Length * 0.13f, MathF.Max(1, r.Length * 0.6f)), BowRake = MathF.Min(r.BowRake, r.Length * 0.28f), SternRake = MathF.Min(r.SternRake, r.Length * 0.22f),
         };
-        fit = fit with { Draft = MathF.Min(r.Draft, fit.Beam * 0.6f) };
+        fit = fit with { Draft = MathF.Min(r.Draft, fit.Beam * (bowl ? 0.25f : 0.6f)) };
         var changed = new[] { (r.Beam != fit.Beam, "width"), (r.Draft != fit.Draft, "depth in water"), (r.BowRake != fit.BowRake, "bow rake"), (r.SternRake != fit.SternRake, "stern rake") }.Where(c => c.Item1).Select(c => c.Item2).ToList();
         if (changed.Count > 0) Notes.Add($"Brought into proportion with the length: {string.Join(", ", changed)}.");
         return fit;
@@ -146,8 +148,35 @@ public sealed class ShipDesign
             {
                 Layout = Layout.Open, Thwarts = 0, OarPairs = 0, Shields = false, Anchor = false, Ramps = false, Clinker = false, Figurehead = Figurehead.None, Transom = 0.95f, BowWidth = 0.95f, SheerBow = 0, SheerStern = 0,
                 RockerBow = 0, RockerStern = 0, BowRake = 0, SternRake = 0, Keel = 0.03f, Freeboard = MathF.Min(r.Freeboard, 0.2f), Draft = Math.Clamp(r.Draft, 0.15f, 0.4f), Beam = MathF.Max(r.Beam, 1.6f),
-                Steering = r.Steering == Steering.None ? Steering.None : Steering.Sweep,
+                Steering = r.Steering is Steering.None or Steering.Pole ? r.Steering : Steering.Sweep, Cable = false, Lifelines = false,
             };
+        }
+        if (r.Hull == HullKind.Bowl)
+        {
+            if (r.Layout != Layout.Open || r.Rig != Rig.None || r.Steering != Steering.None || r.Shields || r.Anchor || r.Load != Load.None || r.Awning) Notes.Add("A bowl carries one person with a paddle and nothing else.");
+            r = r with
+            {
+                Cover = Cover.Hide, Layout = Layout.Open, Rig = Rig.None, Steering = Steering.None, Shields = false, Anchor = false, Load = Load.None, Awning = false, Ramps = false, Lifelines = false, Clinker = false, Figurehead = Figurehead.None,
+                Transom = 0, BowWidth = 0, SheerBow = MathF.Min(r.SheerBow, 0.1f), SheerStern = MathF.Min(r.SheerStern, 0.1f), Freeboard = MathF.Min(r.Freeboard, 0.5f), Thwarts = Math.Min(r.Thwarts, 1), OarPairs = Math.Min(r.OarPairs, 1), Paddles = true,
+            };
+        }
+        // Each material suits some shapes only.
+        var cover = r.Hull switch { HullKind.Raft => r.Cover == Cover.Bamboo ? Cover.Bamboo : Cover.Planks, HullKind.Dugout => Cover.Planks, HullKind.FlatBottom when r.Cover == Cover.Reeds => Cover.Planks, _ => r.Cover == Cover.Bamboo ? Cover.Planks : r.Cover };
+        if (cover != r.Cover && r.Hull != HullKind.Dugout) Notes.Add($"This hull cannot be made of {r.Cover.ToString().ToLowerInvariant()}, so it is made of {(r.Hull == HullKind.Raft ? "logs" : "planks")}.");
+        if (cover != Cover.Planks && r.Layout == Layout.Cabin)
+        {
+            Notes.Add("A cabin needs a hull of planks, so this is an open boat.");
+            r = r with { Layout = Layout.Open };
+        }
+        r = r with { Cover = cover, Clinker = r.Clinker && cover == Cover.Planks };
+        if (r.Layout == Layout.Covered)
+        {
+            if (r.Length > 9 || r.Hull is HullKind.Dugout)
+            {
+                Notes.Add("Only a small boat can be closed over, so this one is open.");
+                r = r with { Layout = Layout.Open };
+            }
+            else r = r with { Thwarts = 0, OarPairs = Math.Min(r.OarPairs, 1), Paddles = false, Rig = Rig.None, Steering = Steering.None, Shields = false, Awning = false, Load = Load.None, Anchor = false, Lifelines = false, Transom = 0, BowWidth = 0, Freeboard = MathF.Min(r.Freeboard, 0.3f), Draft = MathF.Min(r.Draft, 0.3f) };
         }
         if (r.BowWidth > 0.05f && r.Figurehead != Figurehead.None) r = r with { Figurehead = Figurehead.None };
         if (r.Hull == HullKind.Dugout) r = r with { Clinker = false };
@@ -155,6 +184,11 @@ public sealed class ShipDesign
         {
             Notes.Add("Ramps need a level deck and a flat bow, so there are none.");
             r = r with { Ramps = false };
+        }
+        if (r.Cable && r.Layout != Layout.Flat)
+        {
+            Notes.Add("A cable needs a level deck, so there is none.");
+            r = r with { Cable = false };
         }
         if (r.Paddles && (r.Layout != Layout.Open || r.Thwarts == 0)) r = r with { Paddles = false };
         return r;
@@ -165,6 +199,16 @@ public sealed class ShipDesign
         var p = Palette.Find(r.Palette)!;
         // Trunks are not painted unless someone asks for it, apart from the edge.
         if (r.Hull is HullKind.Dugout or HullKind.Raft) p = p with { Hull = p.Spar * 0.82f, Below = p.Spar * 0.5f, Inside = p.Spar * 0.92f, Trim = p.Spar * 0.68f };
+        // Bare materials keep their own colours below the water too.
+        p = r.Cover switch
+        {
+            Cover.Bark => p with { Hull = Geo.Color("#d2b186"), Below = Geo.Color("#a87f55"), Trim = Geo.Color("#9a6b3e"), Inside = Geo.Color("#c8955c"), Deck = Geo.Color("#c79a63") },
+            Cover.Hide => p with { Hull = Geo.Color("#c4a274"), Below = Geo.Color("#a98658"), Trim = Geo.Color("#94703f"), Inside = Geo.Color("#b08c5e"), Deck = Geo.Color("#c09a68") },
+            Cover.Reeds => p with { Hull = Geo.Color("#cdb064"), Below = Geo.Color("#98864a"), Trim = Geo.Color("#c2a358"), Inside = Geo.Color("#bfa258"), Deck = Geo.Color("#c9ae68") },
+            Cover.Bamboo => p with { Hull = Geo.Color("#bda766"), Below = Geo.Color("#857a48"), Trim = Geo.Color("#a08a50"), Deck = Geo.Color("#c9b57a"), Spar = Geo.Color("#b19a5c") },
+            _ => p,
+        };
+        if (r.Cover == Cover.Hide && r.HullColor != "") p = p with { Below = Geo.Color(r.HullColor) * 0.8f };
         Vector3 Own(string hex, Vector3 usual) => hex == "" ? usual : Geo.Color(hex);
         return Stain.Faded(p with { Hull = Own(r.HullColor, p.Hull), Trim = Own(r.TrimColor, p.Trim), Sail = Own(r.SailColor, p.Sail), Accent = Own(r.AccentColor, p.Accent) }, r.Wear);
     }
@@ -174,7 +218,7 @@ public sealed class ShipDesign
     {
         float step = direction * R.Length / 400;
         // A flat bottom that rises towards the end would come through the floor.
-        float under = Form.Corner > 0 ? MathF.Max(y - 0.1f, -R.Draft + 0.02f) : y;
+        float under = Form.Corner > 0 ? MathF.Max(y - (R.Length < 9 ? 0.03f : 0.1f), -R.Draft + 0.02f) : y;
         while (MathF.Abs(z) < R.Length && Form.Inside(z + step, y) >= half && Form.Inside(z + step, under) >= half) z += step;
         return z;
     }
@@ -188,7 +232,7 @@ public sealed class ShipDesign
         float lowest = -R.Draft + Form.Wall + 0.05f, highest = MathF.Max(lowest, R.Freeboard - 0.38f);
         // Low enough for a good side, high enough for a wide floor.
         float floor = Geo.Bisect(lowest, highest, y => Form.Inside(MidZ, y) >= 0.36f * R.Beam);
-        float half = R.Length < 9 ? 0.09f * R.Beam : 0.42f;
+        float half = R.Length < 9 ? 0.09f * R.Beam : R.Hull == HullKind.Dugout ? 0.3f : 0.42f;
         float aft = Reach(MidZ, -1, floor, half), fore = Reach(MidZ, 1, floor, half);
         var decks = new List<DeckArea> { new("floor", R.Length < 9 ? "Floorboards" : "Deck", aft, fore, _ => floor, z => InWall(z, floor), []) };
         if (R.Length < 9) return decks;
@@ -198,6 +242,13 @@ public sealed class ShipDesign
         if (bow - fore > 0.5f) decks.Add(new("foredeck", "Foredeck", fore, bow, _ => raised, z => InWall(z, raised), []));
         if (aft - stern > 0.5f) decks.Add(new("afterdeck", "Afterdeck", stern, aft, _ => raised, z => InWall(z, raised), []));
         return decks;
+    }
+
+    /// <summary>The floor of a closed boat, under the hole in its deck.</summary>
+    private DeckArea Cockpit()
+    {
+        float y = MathF.Max(-R.Draft + Form.Wall + 0.03f, Form.RailAt(MidZ) - ShipDesign.StepUp + 0.02f);
+        return new("floor", "Cockpit", MidZ - 0.5f, MidZ + 0.5f, _ => y, z => MathF.Min(0.3f, InWall(z, y)), []);
     }
 
     /// <summary>Height of a level deck: under the rail, but above the bottom also where that rises to a flat end.</summary>
@@ -217,16 +268,20 @@ public sealed class ShipDesign
         float y = LevelY;
         // Up to a flat end, or as far as a pointed one leaves room to stand.
         float aft = Form.HasTransom ? Form.SternZ(y) + (Ramped(0) ? 0 : Form.Wall * 0.6f) : Reach(MidZ, -1, y, 0.25f), fore = Form.HasFlatBow ? Form.StemZ(y) - (Ramped(1) ? 0 : Form.Wall * 0.6f) : Reach(MidZ, 1, y, 0.25f);
+        // In a hull as narrow as a kayak nobody can stand, but it still has a floor.
+        if (fore - aft < 0.6f) (aft, fore) = (MidZ - 0.3f, MidZ + 0.3f);
         return new("floor", "Deck", aft, fore, _ => y, z => InWall(Math.Clamp(z, aft + 0.001f, fore - 0.001f), y), []);
     }
 
-    /// <summary>How many logs a raft has, and how far their middles lie apart.</summary>
-    public (int Count, float Apart) Logs { get { int n = Math.Max(4, Geo.Round(R.Beam / ((R.Draft + R.Freeboard) * 1.02f))); return (n, R.Beam / n); } }
+    /// <summary>How many logs a raft has, and how far their middles lie apart. Bamboo lies in two layers of thinner poles.</summary>
+    public (int Count, float Apart) Logs { get { int n = Math.Max(4, Geo.Round(R.Beam / ((R.Draft + R.Freeboard) * (R.Cover == Cover.Bamboo ? 0.52f : 1.02f)))); return (n, R.Beam / n); } }
 
     private DeckArea RaftDeck()
     {
-        float y = R.Freeboard + RaftFeature.FloorHigh, half = R.Beam / 2 - 0.1f, z = R.Length * 0.41f;
-        return new("floor", "Floor", -z, z, _ => y, _ => half, []);
+        // On bamboo one stands on the poles themselves.
+        float y = R.Freeboard + (R.Cover == Cover.Bamboo ? 0 : RaftFeature.FloorHigh), half = R.Beam / 2 - 0.1f, z = R.Length * 0.41f;
+        // A long one is timber on its way to the mill, with a floor only for the people at the oar.
+        return new("floor", "Floor", -z, R.Length > 10 ? -0.06f * R.Length : z, _ => y, _ => half, []);
     }
 
     /// <summary>Whether a flat end, 0 for the stern and 1 for the bow, folds down.</summary>

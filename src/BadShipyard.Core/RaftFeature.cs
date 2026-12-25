@@ -15,6 +15,7 @@ public sealed class RaftFeature : Feature
     private readonly List<Board> _boards = [];
     private readonly float[] _beams;
     private float Thick => R.Draft + R.Freeboard;
+    private bool Bamboo => R.Cover == Cover.Bamboo;
 
     public RaftFeature(ShipDesign design) : base(design)
     {
@@ -24,7 +25,8 @@ public sealed class RaftFeature : Feature
         for (int i = 0; i < count; i++)
             _logs.Add(new((i - (count - 1) / 2f) * apart, -half + rng.Value() * 0.06f * R.Length, half - rng.Value() * 0.08f * R.Length, MathF.Min(Thick / 2, apart * 0.52f) * rng.Range(0.93f, 1), rng.Signed() * apart * 0.06f, 1 + rng.Signed() * 0.13f));
         int beams = Math.Clamp(Geo.Round(R.Length / 1.5f), 3, 8);
-        _beams = [.. Enumerable.Range(0, beams).Select(i => Geo.Lerp(D.Decks[0].Z0 + 0.12f, D.Decks[0].Z1 - 0.12f, i / (beams - 1f)))];
+        _beams = [.. Enumerable.Range(0, beams).Select(i => Geo.Lerp(D.Decks[0].Z0 + 0.12f, R.Length * (Bamboo ? 0.17f : 0.41f) - 0.12f, i / (beams - 1f)))];
+        if (Bamboo) return;
         float wide = D.Decks[0].Half(0);
         int boards = Math.Max(5, Geo.Round(wide * 2 / 0.23f));
         for (int i = 0; i < boards; i++)
@@ -40,7 +42,7 @@ public sealed class RaftFeature : Feature
         ship.Add("hull", "hull", "Raft", Vector3.Zero);
         float half = R.Beam / 2, deck = D.Decks[0].Half(0);
         solids.Box(new(-half, -R.Draft, -R.Length * 0.48f), new(half, R.Freeboard, R.Length * 0.47f));
-        foreach (int end in new[] { -1, 1 })
+        if (!Bamboo) foreach (int end in new[] { -1, 1 })
         {
             float z = end < 0 ? D.Decks[0].Z0 : D.Decks[0].Z1, y = D.Decks[0].Height(0);
             solids.Quad(new(-deck, R.Freeboard, z), new(deck, R.Freeboard, z), new(deck, y, z), new(-deck, y, z), new(0, 0, end));
@@ -61,6 +63,7 @@ public sealed class RaftFeature : Feature
 
     private void Draw(MeshBuilder b, Detail detail, Log log)
     {
+        if (Bamboo) { Pole(b, detail, log); return; }
         int sides = detail.Level switch { 0 => detail.Between(6, 12), 1 => 5, _ => 4 }, along = detail.Close ? 4 : 1;
         float y = R.Freeboard - log.Radius;
         // Trees taper, and none is quite straight.
@@ -75,10 +78,36 @@ public sealed class RaftFeature : Feature
         foreach (int end in new[] { 0, 1 }) b.Tube([At(end) + new Vector3(0, 0, end == 0 ? 0.05f : -0.05f), At(end)], _ => Wide(end) * 0.995f, sides, false);
     }
 
+    /// <summary>One pole of bamboo and another below it, with their knots. The bow bends up.</summary>
+    private void Pole(MeshBuilder b, Detail detail, Log log)
+    {
+        float r = MathF.Min(Thick / 4, D.Logs.Apart * 0.52f), up = MathF.Min(0.55f, R.Length * 0.07f);
+        int sides = detail.Level switch { 0 => detail.Between(4, 8), 1 => 4, _ => 3 }, along = detail.Level switch { 0 => detail.Between(4, 8), 1 => 4, _ => 3 };
+        var color = Vector3.Lerp(Colors.Hull, new Vector3(0.52f, 0.54f, 0.32f), Geo.Clamp01((log.Tone - 0.95f) * 3.5f)) * log.Tone;
+        Vector3 At(float s, int layer) => new(log.X + log.Bend * 0.6f * MathF.Sin(s * MathF.PI), R.Freeboard - r * (1 + layer * 2) + up * MathF.Pow(Geo.Clamp01((s - 0.68f) / 0.32f), 2), Geo.Lerp(log.Z0, log.Z1, s));
+        for (int layer = 0; layer < (detail.Level > 1 ? 1 : 2); layer++)
+        {
+            float thick = detail.Level > 1 ? 1.6f : 1;
+            // Straight up to the bend, then in short pieces.
+            var path = Enumerable.Range(0, along + 1).Select(i => i == 0 ? 0 : Geo.Lerp(0.66f, 1, (i - 1) / (along - 1f))).Select(s => At(s, layer) - new Vector3(0, (thick - 1) * r, 0)).ToList();
+            b.With(layer == 0 ? color : D.Aged(Colors.Below, 0), Atlas.Paint).Tube(path, _ => r * 0.98f * (thick > 1 ? 1.25f : 1), layer == 0 ? sides : 3, detail.Level < 2, detail.Level < 2);
+        }
+        if (!detail.Close || detail.Quality < 0.3f) return;
+        // Every pole has its knots in other places.
+        float gap = 0.62f / detail.Quality, first = (log.Tone * 37.7f) % 1 * gap;
+        b.With(color * 0.62f, Atlas.Paint);
+        for (float z = log.Z0 + 0.1f + first; z < log.Z1 - 0.1f; z += gap)
+        {
+            float s = (z - log.Z0) / (log.Z1 - log.Z0), half = 0.012f / (log.Z1 - log.Z0);
+            b.Tube([At(s - half, 0), At(s + half, 0)], _ => r * 1.06f, sides, false, false);
+        }
+    }
+
     private void Floor(MeshBuilder b, Detail detail, Func<float, bool> x, bool torn)
     {
         var deck = D.Decks[0];
         float half = R.Beam / 2 - 0.02f, top = R.Freeboard + FloorHigh;
+        if (detail.Level > 1 && Bamboo) return;
         if (detail.Level > 1 && !torn) { b.With(Colors.Deck, Atlas.Boards).Box(new(-deck.Half(0), R.Freeboard, deck.Z0), new(deck.Half(0), top, deck.Z1), false); return; }
         var rng = Rng.For(R.Seed, "raft floor");
         var (count, apart) = D.Logs;
@@ -89,7 +118,7 @@ public sealed class RaftFeature : Feature
             while (from < to && !x(from)) from += 0.05f;
             while (to > from && !x(to)) to -= 0.05f;
             if (to - from < 0.4f) continue;
-            b.With(Colors.Spar * 0.85f, Atlas.Timber).Tube([new(from, R.Freeboard + Beam * 0.42f, z), new(to, R.Freeboard + Beam * 0.42f, z)], _ => Beam / 2, detail.Close ? Math.Clamp(detail.Round, 5, 8) : 4);
+            b.With(Colors.Spar * 0.85f, Atlas.Timber).Tube([new(from, R.Freeboard + Beam * 0.42f, z), new(to, R.Freeboard + Beam * 0.42f, z)], _ => Bamboo ? Beam * 0.3f : Beam / 2, detail.Close ? Math.Clamp(detail.Round, 5, 8) : 4);
             if (!detail.Close || detail.Quality < 0.12f) continue;
             // Rope over the beam and around each log, where it can be seen past the floor.
             foreach (var log in _logs)

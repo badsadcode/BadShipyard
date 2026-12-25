@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media.Imaging;
@@ -79,17 +80,25 @@ public sealed partial class MainWindow : Window
 
     private void BuildPresets()
     {
-        foreach (var p in ShipPreset.All)
+        foreach (var group in ShipPreset.All.GroupBy(p => p.Group))
         {
-            var tile = new Button { Classes = { "tile" } };
-            using var picture = AssetLoader.Open(new Uri($"avares://BadShipyard/Assets/{p.Id}.png"));
-            tile.Content = new StackPanel { Children = { new Avalonia.Controls.Image { Source = new Bitmap(picture), Height = 58 }, new TextBlock { Text = p.Label, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 1) } } };
-            ToolTip.SetTip(tile, p.About);
-            AutomationProperties.SetName(tile, p.Label);
-            tile.Click += (_, _) => _session.Open(p.Recipe with { Look = _session.Recipe.Look });
-            PresetGrid.Children.Add(tile);
-            _presets.Add((tile, p));
+            var grid = new UniformGrid { Columns = 3 };
+            PresetList.Children.Add(new TextBlock { Text = group.Key, Classes = { "muted" }, Margin = new Thickness(3, 6, 0, 1) });
+            PresetList.Children.Add(grid);
+            foreach (var p in group) AddTile(grid, p);
         }
+    }
+
+    private void AddTile(UniformGrid grid, ShipPreset p)
+    {
+        var tile = new Button { Classes = { "tile" } };
+        using var picture = AssetLoader.Open(new Uri($"avares://BadShipyard/Assets/{p.Id}.png"));
+        tile.Content = new StackPanel { Children = { new Avalonia.Controls.Image { Source = new Bitmap(picture), Height = 58 }, new TextBlock { Text = p.Label, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 1) } } };
+        ToolTip.SetTip(tile, p.About);
+        AutomationProperties.SetName(tile, p.Label);
+        tile.Click += (_, _) => _session.Open(p.Recipe with { Look = _session.Recipe.Look });
+        grid.Children.Add(tile);
+        _presets.Add((tile, p));
     }
 
     private void AddFact(string name)
@@ -112,7 +121,12 @@ public sealed partial class MainWindow : Window
         UndoButton.IsEnabled = _session.CanUndo;
         RedoButton.IsEnabled = _session.CanRedo;
         Title = $"{(_session.Unsaved ? "● " : "")}{r.Name} · BadShipyard";
-        foreach (var (tile, p) in _presets) tile.Classes.Set("chosen", p.Recipe.Name == r.Name);
+        foreach (var (tile, p) in _presets)
+        {
+            bool chosen = p.Recipe.Name == r.Name;
+            if (chosen && !tile.Classes.Contains("chosen")) tile.BringIntoView();
+            tile.Classes.Set("chosen", chosen);
+        }
         _updating = false;
     }
 

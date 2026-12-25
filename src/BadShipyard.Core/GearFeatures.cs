@@ -83,7 +83,7 @@ public sealed class MooringFeature(ShipDesign design) : Feature(design)
             if (place == "middle" && R.Length < 10) continue;
             var p = Form.Point(t, 1);
             if (R.Hull == HullKind.Raft) p.X -= D.Logs.Apart / 2 - Form.Wall / 2;
-            foreach (int side in new[] { 1, -1 }) yield return ($"mooring_{place}_{(side > 0 ? "port" : "starboard")}", $"Cleat, {place}, {(side > 0 ? "port" : "starboard")}", new((p.X - Form.Wall / 2) * side, p.Y + 0.03f, p.Z));
+            foreach (int side in new[] { 1, -1 }) yield return ($"mooring_{place}_{(side > 0 ? "port" : "starboard")}", $"{(R.Cover == Cover.Planks ? "Cleat" : "Place for a rope")}, {place}, {(side > 0 ? "port" : "starboard")}", new((p.X - Form.Wall / 2) * side, p.Y + 0.03f, p.Z));
         }
     }
 
@@ -101,8 +101,8 @@ public sealed class MooringFeature(ShipDesign design) : Feature(design)
 
     public override void Build(PartMeshes parts, Detail detail)
     {
-        // A canoe is tied up around its seats.
-        if (!detail.Close || detail.Quality < 0.1f || R.Hull == HullKind.Dugout) return;
+        // A canoe is tied up around its seats, and iron would tear thin skins.
+        if (!detail.Close || detail.Quality < 0.1f || R.Hull == HullKind.Dugout || R.Cover != Cover.Planks) return;
         float s = Math.Clamp(0.035f + R.Length * 0.007f, 0.05f, 0.18f);
         parts.Hull.With(Iron, Atlas.Metal);
         foreach (var (_, _, at) in Cleats())
