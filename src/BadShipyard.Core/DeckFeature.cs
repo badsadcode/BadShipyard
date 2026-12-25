@@ -1,0 +1,88 @@
+using System.Numerics;
+
+namespace BadShipyard.Core;
+
+/// <summary>Floors, the steps between them, and the benches of open boats.</summary>
+public sealed class DeckFeature(ShipDesign design) : Feature(design)
+{
+    /// <summary>Benches from stern to bow: place along the ship and height of the seat.</summary>
+    public static IReadOnlyList<(float Z, float Y)> Thwarts(ShipDesign d)
+    {
+        if (d.Cabin is not null || d.R.Thwarts == 0) return [];
+        var floor = d.Decks[0];
+        float y = floor.Height(0) + 0.27f, aft = floor.Z0 + 0.09f * d.R.Length, fore = floor.Z1 - 0.13f * d.R.Length;
+        int n = d.R.Thwarts;
+        return [.. Enumerable.Range(0, n).Select(i => (n == 1 ? d.MidZ : Geo.Lerp(aft, fore, i / (n - 1f)), y))];
+    }
+
+    private const float BenchHalf = 0.13f, BenchThick = 0.04f;
+
+    /// <summary>Half the length of a bench: its lower corner at the narrow end still has to stay inside the planking.</summary>
+    private float BenchWidth(float z, float y) => MathF.Min(Form.Inside(z - BenchHalf, y - BenchThick), Form.Inside(z + BenchHalf, y - BenchThick));
+
+    private IEnumerable<(float Z, float Y0, float Y1, float Facing)> Steps()
+    {
+        var main = D.Decks[0];
+        if (D.Cabin is not null) yield break;
+        foreach (var other in D.Decks.Skip(1)) yield return (other.Id == "foredeck" ? main.Z1 : main.Z0, main.Height(0), other.Height(0), other.Id == "foredeck" ? -1 : 1);
+    }
+
+    private Cell[] StepCells(float z, float y0, float y1) =>
+        [new Cell(y0 - 0.03f, y1, -Form.Inside(z, y0) - Form.Wall * 0.5f, Form.Inside(z, y0) + Form.Wall * 0.5f, -Form.Inside(z, y1) - Form.Wall * 0.5f, Form.Inside(z, y1) + Form.Wall * 0.5f)];
+
+    public override void Describe(ShipStructure ship, Solids solids)
+    {
+        foreach (var deck in D.Decks) solids.Cells(deck.Cells(deck.Id == "deck" ? 14 : 8), deck.Holes, (z, x) => new(x, deck.Height(z), z), Vector3.UnitY);
+        foreach (var (z, y0, y1, facing) in Steps()) solids.Cells(StepCells(z, y0, y1), [], (y, x) => new(x, y, z), new(0, 0, facing));
+        var benches = Thwarts(D);
+        for (int i = 0; i < benches.Count; i++)
+        {
+            var (z, y) = benches[i];
+            float half = BenchWidth(z, y);
+            solids.Box(new(-half, y - BenchThick, z - BenchHalf), new(half, y, z + BenchHalf));
+            float beside = z + (i == 0 ? 0.42f : -0.42f), floor = D.FloorAt(beside);
+            ship.Add($"seat_{i + 1}", "seat", $"Bench {i + 1}", new Vector3(0, y, z), use: new Interaction(new(0, floor, beside), new(0, y, z), "Sit"));
+        }
+        // Where to come aboard, and where people from the sea climb in.
+        for (int side = 1; side >= -1; side -= 2)
+        {
+            float z = D.Cabin is { } c ? (c.Aft + c.Front) / 2 : BoardingZ(benches), y = D.FloorAt(z), x = side * (Form.Inside(z, y) - 0.35f);
+            var stand = new Vector3(D.Cabin is { } cabin ? side * (cabin.Half + 0.29f) : D.R.Length < 9 ? 0 : x, y, z);
+            string name = side > 0 ? "port" : "starboard";
+            ship.Add($"boarding_{name}", "boarding", side > 0 ? "Port side" : "Starboard side", new Vector3(side * Form.HalfBreadth(z, Form.RailAt(z)), Form.RailAt(z), z), use: new Interaction(stand, new(side * Form.HalfBreadth(z, 0), 0, z), "Board"));
+        }
+    }
+
+    // Between two benches rather than on one.
+    private float BoardingZ(IReadOnlyList<(float Z, float Y)> benches)
+    {
+        if (benches.Count < 2) return D.MidZ + 0.5f;
+        int k = Enumerable.Range(0, benches.Count - 1).MinBy(i => MathF.Abs((benches[i].Z + benches[i + 1].Z) / 2 - D.MidZ));
+        return (benches[k].Z + benches[k + 1].Z) / 2;
+    }
+
+    public override void Build(PartMeshes parts, Detail detail)
+    {
+        var b = parts.Hull;
+        foreach (var deck in D.Decks)
+        {
+            // Rooms below are only worth having close up; from further away dark panes hide them.
+            if (deck.Id is "sole" && !detail.Rooms) continue;
+            int count = detail.Level switch { 0 => detail.Between(6, 16), 1 => 6, _ => 4 };
+            b.With(deck.Id == "sole" ? Colors.Deck * 0.86f : Colors.Deck, Atlas.Boards);
+            b.Boarded(deck.Cells(count), deck.Holes, (z, x) => new(x, deck.Height(z), z), Vector3.UnitY, detail.Level < 2 ? 0.15f : 0.6f);
+        }
+        foreach (var (z, y0, y1, facing) in Steps())
+        {
+            b.With(Colors.Inside * 0.85f, Atlas.Boards);
+            b.Boarded(StepCells(z, y0, y1), [], (y, x) => new(x, y, z), new(0, 0, facing));
+        }
+        if (detail.Level > 1) return;
+        foreach (var (z, y) in Thwarts(D))
+        {
+            float half = BenchWidth(z, y) + Form.Wall * 0.4f;
+            b.With(Colors.Decorated ? Colors.Inside : Vector3.Lerp(Colors.Inside, Colors.Trim, 0.35f), Atlas.Timber);
+            b.Box(new(-half, y - BenchThick, z - BenchHalf), new(half, y, z + BenchHalf));
+        }
+    }
+}

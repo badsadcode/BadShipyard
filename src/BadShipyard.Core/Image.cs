@@ -1,0 +1,69 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Numerics;
+using System.Text;
+
+namespace BadShipyard.Core;
+
+/// <summary>RGBA8, top row first.</summary>
+public sealed class Image(int width, int height)
+{
+    public int Width { get; } = width;
+    public int Height { get; } = height;
+    public byte[] Pixels { get; } = new byte[width * height * 4];
+
+    public void Set(int x, int y, Vector3 color)
+    {
+        int i = (y * Width + x) * 4;
+        (Pixels[i], Pixels[i + 1], Pixels[i + 2], Pixels[i + 3]) = (Byte(color.X), Byte(color.Y), Byte(color.Z), 255);
+        static byte Byte(float v) => (byte)Math.Clamp(v * 255 + 0.5f, 0, 255);
+    }
+
+    public byte[] ToPng()
+    {
+        var raw = new byte[Height * (Width * 3 + 1)];
+        for (int y = 0, o = 0; y < Height; y++)
+        {
+            raw[o++] = 1; // the "sub" filter: planks change little along their length
+            for (int x = 0; x < Width; x++)
+                for (int c = 0; c < 3; c++)
+                {
+                    int i = (y * Width + x) * 4 + c;
+                    raw[o++] = (byte)(Pixels[i] - (x == 0 ? 0 : Pixels[i - 4]));
+                }
+        }
+        using var packed = new MemoryStream();
+        using (var z = new ZLibStream(packed, CompressionLevel.Optimal, true)) z.Write(raw);
+
+        using var png = new MemoryStream();
+        png.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        var header = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(header, Width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), Height);
+        (header[8], header[9]) = (8, 2);
+        Chunk("IHDR", header); Chunk("IDAT", packed.ToArray()); Chunk("IEND", []);
+        return png.ToArray();
+
+        void Chunk(string type, byte[] data)
+        {
+            Span<byte> number = stackalloc byte[4];
+            byte[] body = [.. Encoding.ASCII.GetBytes(type), .. data];
+            BinaryPrimitives.WriteInt32BigEndian(number, data.Length);
+            png.Write(number);
+            png.Write(body);
+            BinaryPrimitives.WriteUInt32BigEndian(number, Crc(body));
+            png.Write(number);
+        }
+    }
+
+    private static uint Crc(byte[] data)
+    {
+        uint crc = uint.MaxValue;
+        foreach (byte b in data)
+        {
+            crc ^= b;
+            for (int k = 0; k < 8; k++) crc = (crc & 1) != 0 ? 0xEDB88320u ^ (crc >> 1) : crc >> 1;
+        }
+        return ~crc;
+    }
+}

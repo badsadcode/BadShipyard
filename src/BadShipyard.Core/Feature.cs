@@ -1,0 +1,45 @@
+using System.Numerics;
+
+namespace BadShipyard.Core;
+
+/// <summary>One mesh under construction per part.</summary>
+public sealed class PartMeshes(bool plain, Stain? stain = null)
+{
+    private readonly Dictionary<string, MeshBuilder> _parts = [];
+    public MeshBuilder this[string part] => _parts.TryGetValue(part, out var b) ? b : _parts[part] = new MeshBuilder(plain, stain);
+    public MeshBuilder Hull => this["hull"];
+    public Dictionary<string, MeshData> Build() => _parts.Where(p => p.Value.TriangleCount > 0).ToDictionary(p => p.Key, p => p.Value.Build());
+}
+
+/// <summary>
+/// Something a ship can have. A feature first describes its parts, controls and collision, once, and then builds geometry
+/// for any level of detail. New ship families add features; the rest of the program does not need to know them.
+/// </summary>
+public abstract class Feature(ShipDesign design)
+{
+    protected ShipDesign D { get; } = design;
+    protected ShipRecipe R => D.R;
+    protected HullForm Form => D.Form;
+    protected Palette Colors => D.Colors;
+    protected Vector3 Iron => Vector3.Lerp(Palette.Iron, Stain.Rust, R.Wear * 0.85f);
+
+    public virtual void Describe(ShipStructure ship, Solids solids) { }
+    public abstract void Build(PartMeshes parts, Detail detail);
+
+    public static IReadOnlyList<Feature> For(ShipDesign d)
+    {
+        if (d.IsWreck) return [new WreckFeature(d)];
+        var list = new List<Feature> { new HullFeature(d), new DeckFeature(d) };
+        if (d.Cabin is not null) list.Add(new CabinFeature(d));
+        if (d.R.Rig == Rig.Square) list.Add(new SquareRig(d));
+        if (d.R.Rig == Rig.Gaff) list.Add(new GaffRig(d));
+        if (d.R.Steering == Steering.SteeringOar) list.Add(new SteeringOarFeature(d));
+        else if (d.R.Steering != Steering.None) list.Add(new RudderFeature(d));
+        if (d.Cabin is null && (d.R.OarPairs > 0 || d.R.Shields)) list.Add(new OarFeature(d));
+        if (!d.Form.HasTransom || d.R.Figurehead != Figurehead.None) list.Add(new StemheadFeature(d));
+        if (d.R.Anchor) list.Add(new AnchorFeature(d));
+        list.Add(new MooringFeature(d));
+        if (d.R.Wear > 0) list.Add(new WearFeature(d));
+        return list;
+    }
+}

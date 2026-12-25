@@ -1,0 +1,18 @@
+config_version=5
+
+[application]
+config/name="BadShipyard check"
+run/main_scene="res://check.tscn"
+config/features=PackedStringArray("4.4")
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/no_focus=true
+
+[physics]
+common/physics_ticks_per_second=60
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+anti_aliasing/quality/msaa_3d=2

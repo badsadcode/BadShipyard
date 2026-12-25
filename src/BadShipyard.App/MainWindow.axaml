@@ -1,0 +1,116 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="using:BadShipyard.App"
+        x:Class="BadShipyard.App.MainWindow"
+        Title="BadShipyard" Width="1520" Height="940" MinWidth="1100" MinHeight="640"
+        Background="{StaticResource Night}" WindowStartupLocation="CenterScreen">
+  <Grid RowDefinitions="Auto,*" ColumnDefinitions="336,*,316">
+
+    <Border Grid.ColumnSpan="3" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="14,8">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+        <TextBlock Text="BadShipyard" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,24,0" />
+        <TextBox x:Name="NameBox" Grid.Column="1" Width="180" VerticalContentAlignment="Center" PlaceholderText="Ship name" ToolTip.Tip="Used for the exported file names" />
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="12,0">
+          <Button x:Name="UndoButton" Content="Undo" ToolTip.Tip="Ctrl+Z" />
+          <Button x:Name="RedoButton" Content="Redo" ToolTip.Tip="Ctrl+Y" />
+          <TextBlock x:Name="StatusText" Classes="muted" VerticalAlignment="Center" Margin="8,0" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6">
+          <Button x:Name="OpenButton" Content="Open recipe" ToolTip.Tip="Ctrl+O" />
+          <Button x:Name="SaveButton" Content="Save recipe" ToolTip.Tip="Ctrl+S" />
+          <Button x:Name="ExportButton" Classes="primary" Content="Export GLB">
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel Width="320" Spacing="4" Margin="4">
+                  <RadioButton x:Name="ArcadeOption" GroupName="Preset" IsChecked="True" Content="Arcade" />
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Margin="26,-4,0,4" Text="To sail and board: moving parts, places to use things, collision and floating." />
+                  <RadioButton x:Name="DecorativeOption" GroupName="Preset" Content="Decorative" />
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Margin="26,-4,0,4" Text="For harbours and the horizon: one still object with few draw calls." />
+                  <Separator />
+                  <CheckBox x:Name="RoomsBox" Content="Rooms below deck" />
+                  <CheckBox x:Name="PartsBox" Content="Moving parts as separate nodes" />
+                  <CheckBox x:Name="AnimationsBox" Content="Animation clips" ToolTip.Tip="One for every moving part" />
+                  <CheckBox x:Name="PlacesBox" Content="Interaction points" ToolTip.Tip="Empty nodes where people stand to use things" />
+                  <CheckBox x:Name="PhysicsBox" Content="Mass, buoyancy and waterline" />
+                  <CheckBox x:Name="CollisionBox" Content="Collision mesh" />
+                  <CheckBox x:Name="LodsBox" Content="Two coarser levels of detail" />
+                  <CheckBox x:Name="GodotBox" Content="Collision inside the model, for Godot" ToolTip.Tip="Godot turns it into a static body when it imports the file" />
+                  <CheckBox x:Name="SharedBox" Content="One texture for all ships" ToolTip.Tip="PNG files beside the models instead of a copy inside each" />
+                  <Button x:Name="ExportNowButton" Classes="primary" Content="Choose folder and export" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,8,0,0" />
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Border Grid.Row="1" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+      <Grid RowDefinitions="Auto,*">
+        <StackPanel Margin="12,0,16,8">
+          <TextBlock Classes="group" Text="Start from" />
+          <UniformGrid x:Name="PresetGrid" Columns="3" Margin="-3,0" />
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,10,0,0">
+            <TextBlock Text="Seed" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <NumericUpDown x:Name="SeedBox" Grid.Column="1" Minimum="0" Maximum="999999999" FormatString="0" ShowButtonSpinner="False" MinWidth="0" VerticalContentAlignment="Center" />
+            <Button x:Name="ShuffleButton" Grid.Column="2" Content="Shuffle" Margin="6,0,4,0" ToolTip.Tip="Ctrl+R. Another ship from the same settings" />
+            <ContentControl x:Name="SeedLock" Grid.Column="3" VerticalAlignment="Center" />
+          </Grid>
+          <Button x:Name="SurpriseButton" Content="Surprise me" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,8,0,0" ToolTip.Tip="Ctrl+Shift+R. Random settings too, except the locked ones" />
+        </StackPanel>
+        <ScrollViewer Grid.Row="1"><app:ParameterPanel x:Name="Parameters" Margin="12,0,16,14" /></ScrollViewer>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="1" Grid.Column="1" ClipToBounds="True">
+      <app:ShipViewport x:Name="View" />
+      <app:Overlay x:Name="Marks" />
+      <Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="8" Background="#D01B2025" CornerRadius="7" Padding="6">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <Button x:Name="QuarterButton" Content="Quarter" ToolTip.Tip="1, or double-click the picture" /><Button x:Name="SideButton" Content="Side" ToolTip.Tip="2" /><Button x:Name="BowButton" Content="Bow" ToolTip.Tip="3" />
+          <Button x:Name="SternButton" Content="Stern" ToolTip.Tip="4" /><Button x:Name="TopButton" Content="Top" ToolTip.Tip="5" />
+          <Border Width="1" Background="{StaticResource Line}" Margin="4,2" />
+          <ToggleButton x:Name="BoardButton" Content="Go on board" CornerRadius="5" Padding="10,5" ToolTip.Tip="Walk around the ship as a person" />
+        </StackPanel>
+      </Border>
+      <Border x:Name="HintBox" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,70" Background="#D01B2025" CornerRadius="7" Padding="14,7" IsVisible="False" IsHitTestVisible="False">
+        <TextBlock x:Name="HintText" FontWeight="SemiBold" xml:space="preserve" />
+      </Border>
+      <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="8" Background="#D01B2025" CornerRadius="7" Padding="10,5">
+        <TextBlock x:Name="HelpText" Classes="muted" />
+      </Border>
+    </Grid>
+
+    <Border Grid.Row="1" Grid.Column="2" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0">
+      <ScrollViewer>
+        <StackPanel Margin="14,0,16,14">
+          <TextBlock Classes="group" Text="Show" />
+          <CheckBox x:Name="ShowPlaces" Content="Interaction points" ToolTip.Tip="Where people stand to use things" />
+          <CheckBox x:Name="ShowFloating" Content="Waterline, buoyancy and weight" />
+          <CheckBox x:Name="ShowCollision" Content="Collision mesh" />
+          <Grid ColumnDefinitions="92,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="5" Margin="0,6,0,0">
+            <TextBlock Text="Cut open" VerticalAlignment="Center" />
+            <ComboBox x:Name="SectionList" AutomationProperties.Name="Cut open" Grid.Column="1" SelectedIndex="0" HorizontalAlignment="Stretch"><ComboBoxItem Content="No" /><ComboBoxItem Content="Lengthwise" /><ComboBoxItem Content="Below deck" /></ComboBox>
+            <TextBlock Grid.Row="1" Text="Detail" VerticalAlignment="Center" />
+            <ComboBox x:Name="LevelList" AutomationProperties.Name="Detail" Grid.Row="1" Grid.Column="1" SelectedIndex="0" HorizontalAlignment="Stretch" ToolTip.Tip="Levels of detail in the exported files">
+              <ComboBoxItem Content="By distance" /><ComboBoxItem Content="Close" /><ComboBoxItem Content="Middle" /><ComboBoxItem Content="Far" />
+            </ComboBox>
+            <TextBlock Grid.Row="2" Text="Drawing" VerticalAlignment="Center" />
+            <ComboBox x:Name="ModeList" AutomationProperties.Name="Drawing" Grid.Row="2" Grid.Column="1" SelectedIndex="0" HorizontalAlignment="Stretch"><ComboBoxItem Content="Shaded" /><ComboBoxItem Content="Triangles" /></ComboBox>
+            <TextBlock Grid.Row="3" Text="Waves" VerticalAlignment="Center" />
+            <Slider x:Name="WaveSlider" Grid.Row="3" Grid.Column="1" Minimum="0" Maximum="1" Value="0.3" AutomationProperties.Name="Waves" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <TextBlock Classes="group" Text="Moving parts" />
+            <Button x:Name="PlayAllButton" Grid.Column="1" Content="Play all" VerticalAlignment="Bottom" Margin="0,0,6,4" />
+            <Button x:Name="RestButton" Grid.Column="2" Content="Rest" VerticalAlignment="Bottom" Margin="0,0,0,4" ToolTip.Tip="Everything back to how it is exported" />
+          </Grid>
+          <app:ControlPanel x:Name="Controls" />
+          <TextBlock Classes="group" Text="This ship" />
+          <Grid ColumnDefinitions="*,Auto" x:Name="Facts" />
+          <TextBlock x:Name="NotesText" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{StaticResource Brass}" />
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</Window>

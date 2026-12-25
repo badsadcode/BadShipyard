@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BadShipyard.App/BadShipyard.App.csproj" />
+    <Project Path="src/BadShipyard.Cli/BadShipyard.Cli.csproj" />
+    <Project Path="src/BadShipyard.Core/BadShipyard.Core.csproj" />
+    <Project Path="src/BadShipyard.Rendering/BadShipyard.Rendering.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BadShipyard.Core.Tests/BadShipyard.Core.Tests.csproj" />
+  </Folder>
+</Solution>
